@@ -5,6 +5,7 @@ import {
   buildRow,
   dedupeByListingId,
   extractTown,
+  matchAnyCityWard,
   parseAreaM2,
   parseBuiltYm,
   parseLayout,
@@ -68,6 +69,15 @@ describe('parseListingPage', () => {
 
   it('該当物件なしのページを正しく判定する', () => {
     const html = loadFixture('listing-no-results.html');
+    const result = parseListingPage(html, BASE_URL, LIST_PATH);
+
+    expect(result.recognized).toBe(true);
+    expect(result.noResults).toBe(true);
+    expect(result.items).toHaveLength(0);
+  });
+
+  it('郡部ページ特有の「条件にあう物件がありません」表記も該当物件なしと判定する', () => {
+    const html = '<html><body>条件にあう物件がありません。条件を変更して再度検索してください。</body></html>';
     const result = parseListingPage(html, BASE_URL, LIST_PATH);
 
     expect(result.recognized).toBe(true);
@@ -220,7 +230,7 @@ describe('extractTown', () => {
 });
 
 describe('buildRow', () => {
-  const ctx = { fetchedOn: '2026-11-20', city: '新潟市', ward: '中央区' };
+  const ctx = { fetchedOn: '2026-11-20', targets: [{ city: '新潟市', ward: '中央区' }] };
 
   it('IDが取れない掲載は skip_no_id を返す', () => {
     const item: RawListingItem = {
@@ -318,6 +328,73 @@ describe('buildRow', () => {
         walk_minutes: '3',
       });
     }
+  });
+});
+
+describe('matchAnyCityWard', () => {
+  const targets = [
+    { city: '関川村', ward: '' },
+    { city: '粟島浦村', ward: '' },
+  ];
+
+  it('複数候補のうち一致したものを返す', () => {
+    expect(matchAnyCityWard('新潟県岩船郡粟島浦村内浦', targets)).toEqual({
+      city: '粟島浦村',
+      ward: '',
+    });
+  });
+
+  it('どれにも一致しない場合は null を返す', () => {
+    expect(matchAnyCityWard('新潟市中央区東大通1丁目', targets)).toBeNull();
+  });
+
+  it('所在地がない場合は null を返す', () => {
+    expect(matchAnyCityWard(null, targets)).toBeNull();
+  });
+});
+
+describe('buildRow（1ページに複数町村が載るケース）', () => {
+  const ctx = {
+    fetchedOn: '2026-11-20',
+    targets: [
+      { city: '関川村', ward: '' },
+      { city: '粟島浦村', ward: '' },
+    ],
+  };
+
+  it('一致した町村をcity/wardとして採用する', () => {
+    const item: RawListingItem = {
+      listingId: '5001',
+      listingUrl: 'https://suumo.jp/chukoikkodate/niigata/sc_iwafunegun/nc_5001/',
+      addressRaw: '新潟県岩船郡粟島浦村内浦',
+      priceText: '500万円',
+      landAreaText: '200m²',
+      buildingAreaText: '60m²',
+      layoutText: '3DK',
+      builtText: '1990年4月',
+      stationText: null,
+    };
+    const result = buildRow(item, ctx);
+    expect(result.status).toBe('ok');
+    if (result.status === 'ok') {
+      expect(result.row.city).toBe('粟島浦村');
+      expect(result.row.ward).toBe('');
+    }
+  });
+
+  it('どの町村にも一致しない所在地は exclude_area を返す', () => {
+    const item: RawListingItem = {
+      listingId: '5002',
+      listingUrl: 'https://suumo.jp/chukoikkodate/niigata/sc_iwafunegun/nc_5002/',
+      addressRaw: '新潟市中央区東大通1丁目',
+      priceText: '2,000万円',
+      landAreaText: '100m²',
+      buildingAreaText: '80m²',
+      layoutText: '3LDK',
+      builtText: '2000年1月',
+      stationText: null,
+    };
+    expect(buildRow(item, ctx)).toEqual({ status: 'exclude_area' });
   });
 });
 

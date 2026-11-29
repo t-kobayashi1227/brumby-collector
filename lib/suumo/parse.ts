@@ -65,6 +65,7 @@ const NO_RESULTS_PHRASES = [
   '該当する物件が見つかりませんでした',
   '条件に一致する物件が見つかりませんでした',
   '該当件数0件',
+  '条件にあう物件がありません',
 ];
 
 const LISTING_HREF_PATTERN = /\/nc_([A-Za-z0-9]+)\/?/;
@@ -223,7 +224,7 @@ export function parseListingPage(html: string, baseUrl: string, listPathPrefix: 
 
 const FULLWIDTH_DIGITS = '０１２３４５６７８９';
 
-function toHalfWidthDigits(input: string): string {
+export function toHalfWidthDigits(input: string): string {
   return input.replace(/[０-９]/g, (ch) => String(FULLWIDTH_DIGITS.indexOf(ch)));
 }
 
@@ -321,10 +322,30 @@ export function matchesCityWard(addressRaw: string | null, cityWardPrefix: strin
   return addressRaw.includes(cityWardPrefix);
 }
 
-export interface BuildRowContext {
-  fetchedOn: string;
+export interface BuildRowTarget {
   city: string;
   ward: string;
+}
+
+// A single list page can cover more than one municipality (e.g. a 郡 page
+// listing several small towns/villages), so matching tries every candidate
+// and uses the first one whose city+ward prefix appears in the address.
+export function matchAnyCityWard(
+  addressRaw: string | null,
+  targets: BuildRowTarget[]
+): BuildRowTarget | null {
+  if (!addressRaw) return null;
+  for (const target of targets) {
+    if (matchesCityWard(addressRaw, `${target.city}${target.ward}`)) {
+      return target;
+    }
+  }
+  return null;
+}
+
+export interface BuildRowContext {
+  fetchedOn: string;
+  targets: BuildRowTarget[];
 }
 
 export type BuildRowResult =
@@ -345,11 +366,13 @@ export function buildRow(item: RawListingItem, ctx: BuildRowContext): BuildRowRe
     return { status: 'skip_no_data' };
   }
 
-  const cityWardPrefix = `${ctx.city}${ctx.ward}`;
-  if (item.addressRaw && !matchesCityWard(item.addressRaw, cityWardPrefix)) {
+  const matched = matchAnyCityWard(item.addressRaw, ctx.targets);
+  if (item.addressRaw && !matched) {
     return { status: 'exclude_area' };
   }
+  const target = matched ?? ctx.targets[0];
 
+  const cityWardPrefix = `${target.city}${target.ward}`;
   const town = extractTown(item.addressRaw, cityWardPrefix);
   const priceMan = parsePriceMan(item.priceText);
   const landArea = parseAreaM2(item.landAreaText);
@@ -362,8 +385,8 @@ export function buildRow(item: RawListingItem, ctx: BuildRowContext): BuildRowRe
     fetched_on: ctx.fetchedOn,
     listing_id: item.listingId,
     listing_url: item.listingUrl,
-    city: ctx.city,
-    ward: ctx.ward,
+    city: target.city,
+    ward: target.ward,
     town: town ?? '',
     address_raw: item.addressRaw ?? '',
     price_man: priceMan !== null ? String(priceMan) : '',

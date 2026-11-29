@@ -1,36 +1,62 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# brumby-collector
 
-## Getting Started
+SUUMOから新潟県の中古一戸建て掲載情報を取得し、CSV出力とSupabaseへの保存を行うバッチツールです。
+（実装の経緯・方針は社内メモ「brumby-collector 経緯と実装方針」を参照）
 
-First, run the development server:
+## セットアップ
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`.env.local` に以下を設定してください。
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- `FETCH_UA`（任意）：SUUMOへのアクセス時に送るUser-Agent。未設定なら既定値（`brumby-collector/0.1`）を使う。
+  連絡先を含めると、サイト運営側が異常なアクセスに気づいた際にブロックの前に連絡してもらえる可能性がある、という程度のマナー的な項目であり必須ではない。
+- `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY`（任意）：Supabaseプロジェクトの接続情報
+  （`supabase/migrations/0001_create_suumo_listings.sql` を適用済みのプロジェクト）。
+  未設定の場合はSupabaseへの書き込みをスキップし、CSV出力のみ行う。
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## 取得の実行
 
-## Learn More
+```bash
+# 新潟市中央区のみ
+npm run fetch:chuo
 
-To learn more about Next.js, take a look at the following resources:
+# 任意のエリアを複数指定（キーは lib/suumo/areas.ts 参照）
+npx tsx scripts/fetch-niigata.ts nagaoka sanjo
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+# 新潟県全域（市区町村30件以上 × 最大10ページ、1リクエスト3秒間隔のため数十分かかる）
+npm run fetch:all
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+`MAX_PAGES` 環境変数で1エリアあたりの最大取得ページ数を変更できます（既定10）。
 
-## Deploy on Vercel
+CSVは `data/` 配下に出力されます（確認用・バックアップ用。Gitでは管理しません）。
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## 位置参照情報（町丁目の緯度経度）の取得方法
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+国交省の「位置参照情報ダウンロードサービス」は利用規約への同意操作が必要なため、自動ダウンロードはできません。以下の手順で手動取得してください。
+
+1. https://nlftp.mlit.go.jp/isj/ を開き、「大字・町丁目レベル位置参照情報」のダウンロードサービスへ進む
+2. 利用規約に同意し、新潟県・最新年度を選択してzipをダウンロード
+3. zipを解凍し、CSV（Shift_JIS）を適当な場所に置く
+4. 変換スクリプトを実行する
+
+```bash
+npx tsx scripts/build-town-points.ts <解凍したCSVのパス>
+```
+
+成功すると以下の2つのファイルが生成され、Gitで管理されます。
+
+- `lib/geocode/data/niigata-town-points.csv`（city,ward,town,lat,lng）：町名単位の代表点（丁目・番町ごとの平均）
+- `lib/geocode/data/niigata-chome-points.csv`（city,ward,label,lat,lng）：丁目・番町ごとの正確な代表点（例: `東大通1丁目`, `古町通13番町`）
+
+取得した物件の住所（`address_raw`）を、まず丁目・番町単位（`chome`）、次に町名単位（`town`）で突き合わせ、どちらにも一致しなければ区・市単位（`ward`/`city`）の代表点にフォールバックします。`geo_precision` 列でどの精度で求めたかが分かります。
+
+## テスト
+
+```bash
+npm test
+```

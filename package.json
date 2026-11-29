@@ -7,10 +7,13 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "fetch:chuo": "tsx scripts/fetch-chuo.ts",
+    "fetch:chuo": "tsx scripts/fetch-niigata.ts niigatashichuo",
+    "fetch:all": "tsx scripts/fetch-niigata.ts all",
+    "build:town-points": "tsx scripts/build-town-points.ts",
     "test": "vitest run"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.119.2",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0"
@@ -23,6 +26,7 @@
     "cheerio": "^1.2.0",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "iconv-lite": "^0.7.3",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
     "typescript": "^5",

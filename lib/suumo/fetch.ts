@@ -29,9 +29,13 @@ function looksLikeCaptcha(html: string): boolean {
   return CAPTCHA_MARKERS.some((marker) => lower.includes(marker.toLowerCase()));
 }
 
-export function getUserAgent(): string | null {
+export const DEFAULT_USER_AGENT = 'brumby-collector/0.1';
+
+// FETCH_UA is optional: when unset, falls back to DEFAULT_USER_AGENT so the
+// scraper runs without requiring any contact info to be configured.
+export function getUserAgent(): string {
   const ua = process.env.FETCH_UA;
-  if (!ua || ua.trim().length === 0) return null;
+  if (!ua || ua.trim().length === 0) return DEFAULT_USER_AGENT;
   return ua.trim();
 }
 
