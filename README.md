@@ -58,6 +58,7 @@ npm run import -- <run_id>
 - 1回の取り込みは、全部成功するか全部取り消されるかのどちらかです
 
 詳しくは `docs/superpowers/specs/2026-12-05-suumo-csv-import-ui-design.md` を参照してください。
+テーブルと列の解説、読み方の例は `docs/database.md` にまとめています。
 
 ## 位置参照情報（町丁目の緯度経度）の取得方法
 
