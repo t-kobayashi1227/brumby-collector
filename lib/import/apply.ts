@@ -66,7 +66,7 @@ export function buildPayload(run: LoadedRun, plan: ImportPlan, expectedLatestRun
 // Supabase（PostgREST）は1回の取得件数に上限（既定1000件）があるため、ページを分けて全件読む。
 export async function fetchExistingListings(client: SupabaseClient, pageSize = 1000): Promise<ExistingListing[]> {
   const result: ExistingListing[] = [];
-  for (let from = 0; ; from += pageSize) {
+  for (let from = 0; ; ) {
     const { data, error } = await client
       .from('suumo_listings')
       .select('listing_id, is_active, area_key')
@@ -75,7 +75,10 @@ export async function fetchExistingListings(client: SupabaseClient, pageSize = 1
     if (error) throw new Error(`既存の物件の取得に失敗しました: ${error.message}`);
     const page = (data ?? []) as ExistingListing[];
     result.push(...page);
-    if (page.length < pageSize) break;
+    // 上限（max-rows）が pageSize より小さいサーバーでも欠けないよう、空ページで止める。
+    if (page.length === 0) break;
+    // 返ってきた件数だけ進める（上限で切られても読み飛ばさない）。
+    from += page.length;
   }
   return result;
 }

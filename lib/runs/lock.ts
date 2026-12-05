@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { RUN_ID_PATTERN } from './time';
 
 export interface LockInfo {
   pid: number;
@@ -19,6 +20,7 @@ export function readLock(dataDir: string): LockInfo | null {
   try {
     const parsed = JSON.parse(readFileSync(path, 'utf8')) as Partial<LockInfo>;
     if (typeof parsed.pid !== 'number' || typeof parsed.run_id !== 'string') return null;
+    if (!RUN_ID_PATTERN.test(parsed.run_id)) return null;
     return { pid: parsed.pid, run_id: parsed.run_id, started_at: String(parsed.started_at ?? '') };
   } catch {
     return null;

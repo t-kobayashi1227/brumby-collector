@@ -14,6 +14,8 @@ export interface RunSummary {
   run_id: string;
   manifest: Manifest | null;
   error: string | null;
+  // manifest が running のまま取得プロセスが無い（途中で落ちた）回
+  stale: boolean;
   imported: boolean;
   importable: boolean;
   import_error: string | null;

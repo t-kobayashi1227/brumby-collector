@@ -32,6 +32,8 @@ export function startFetch(): StartFetchResult {
       windowsHide: true,
       env: process.env,
     });
+    // 非同期の起動エラーでNextサーバーを落とさない。失敗は manifest が無いこと・中断表示（stale）で分かる。
+    child.on('error', () => {});
     child.unref();
     if (!child.pid) return { ok: false, error: '取得プロセスを起動できませんでした' };
     // スクリプトが自分でロックを書く前に二度押しされても弾けるよう、起動直後に同じ pid で書いておく。

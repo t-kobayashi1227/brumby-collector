@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { clearLock, getActiveLock, isProcessAlive, readLock, writeLock } from '../lib/runs/lock';
@@ -43,6 +43,12 @@ describe('lock', () => {
     clearLock(dir, '20261205-000000');
     expect(readLock(dir)).toEqual(INFO);
     clearLock(dir, INFO.run_id);
+    expect(readLock(dir)).toBeNull();
+  });
+
+  it('run_idの形式が不正なロックはnullとして読む', () => {
+    dir = mkdtempSync(join(tmpdir(), 'lock-test-'));
+    writeFileSync(join(dir, '.lock'), JSON.stringify({ ...INFO, run_id: '../x' }), 'utf8');
     expect(readLock(dir)).toBeNull();
   });
 

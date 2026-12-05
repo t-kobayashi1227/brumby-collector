@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FetchStatusResponse, RunSummary, RunsResponse } from '@/lib/runs/apiTypes';
+import { DROP_WARN_RATIO } from '@/lib/runs/dropCheck';
 import type { Manifest } from '@/lib/runs/manifest';
 import { formatStopReason } from '@/lib/suumo/stopReason';
 
@@ -18,9 +19,6 @@ const STATUS_CLASS: Record<Manifest['status'], string> = {
   partial: 'bg-amber-100 text-amber-800',
   aborted: 'bg-red-100 text-red-800',
 };
-
-// 前回取り込んだ回と比べて、この割合を下回ったエリアを強調する。
-const DROP_WARN_RATIO = 0.7;
 
 type Message = { kind: 'info' | 'error'; text: string } | null;
 
@@ -206,7 +204,11 @@ export function Dashboard() {
                 >
                   {run.run_id}
                 </button>
-                {run.manifest && <StatusBadge status={run.manifest.status} />}
+                {run.stale ? (
+                  <span className="rounded bg-red-100 px-2 py-0.5 text-xs font-medium text-red-800">中断（manifest 不完全）</span>
+                ) : (
+                  run.manifest && <StatusBadge status={run.manifest.status} />
+                )}
                 {run.manifest && <span>{run.manifest.csv_rows}件</span>}
                 {run.imported ? (
                   <span className="text-green-700">取り込み済み</span>

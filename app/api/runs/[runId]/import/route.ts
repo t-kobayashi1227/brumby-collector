@@ -2,9 +2,13 @@ import type { NextRequest } from 'next/server';
 import { createServiceClient } from '@/lib/db/supabaseClient';
 import { importRun } from '@/lib/import/apply';
 import { runDirOf } from '@/lib/runs/paths';
+import { isAllowedLocalRequest } from '@/lib/runs/requestGuard';
 import { RUN_ID_PATTERN } from '@/lib/runs/time';
 
-export async function POST(_req: NextRequest, ctx: RouteContext<'/api/runs/[runId]/import'>) {
+export async function POST(req: NextRequest, ctx: RouteContext<'/api/runs/[runId]/import'>) {
+  if (!isAllowedLocalRequest(req.headers)) {
+    return Response.json({ error: '許可されていない送信元からのリクエストです' }, { status: 403 });
+  }
   const { runId } = await ctx.params;
   if (!RUN_ID_PATTERN.test(runId)) {
     return Response.json({ error: `run_idの形式が不正です: ${runId}` }, { status: 400 });

@@ -5,6 +5,7 @@ import { getActiveLock } from '@/lib/runs/lock';
 import { listRuns, readLogTail } from '@/lib/runs/listRuns';
 import { CANCEL_FILE } from '@/lib/runs/manifest';
 import { SUUMO_DATA_DIR, runDirOf } from '@/lib/runs/paths';
+import { isAllowedLocalRequest } from '@/lib/runs/requestGuard';
 import { startFetch } from '@/lib/runs/startFetch';
 import type { FetchStatusResponse } from '@/lib/runs/apiTypes';
 
@@ -25,7 +26,10 @@ export async function GET() {
   return Response.json(body);
 }
 
-export async function POST() {
+export async function POST(req: Request) {
+  if (!isAllowedLocalRequest(req.headers)) {
+    return Response.json({ error: '許可されていない送信元からのリクエストです' }, { status: 403 });
+  }
   const result = startFetch();
   if (!result.ok) return Response.json({ error: result.error }, { status: 409 });
   return Response.json({ run_id: result.runId });

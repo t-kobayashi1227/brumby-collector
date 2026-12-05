@@ -1,6 +1,8 @@
 import { connection } from 'next/server';
 import { createServiceClient } from '@/lib/db/supabaseClient';
 import { checkImportable, type ImportedRunRef } from '@/lib/import/validate';
+import { findDroppedAreas } from '@/lib/runs/dropCheck';
+import { getActiveLock } from '@/lib/runs/lock';
 import { listRuns } from '@/lib/runs/listRuns';
 import { SUUMO_DATA_DIR } from '@/lib/runs/paths';
 import type { ImportHistoryRow, RunSummary, RunsResponse } from '@/lib/runs/apiTypes';
@@ -44,7 +46,12 @@ export async function GET() {
   const latest: ImportedRunRef | null = imports[0] ? { run_id: imports[0].run_id, started_at: imports[0].started_at } : null;
   const canCheck = client !== null && dbError === null;
 
-  const runs: RunSummary[] = listRuns(SUUMO_DATA_DIR).map((entry) => {
+  const active = getActiveLock(SUUMO_DATA_DIR);
+
+  const runs: RunSummary[] = listRuns(SUUMO_DATA_DIR).map((base) => {
+    // manifest が running のまま、動いている取得プロセスも無い回は、途中で落ちた回。
+    const stale = base.manifest?.status === 'running' && active?.run_id !== base.run_id;
+    const entry = { ...base, stale };
     const imported = importedIds.has(entry.run_id);
     if (!entry.manifest) {
       return { ...entry, imported, importable: false, import_error: entry.error, warnings: [] };
@@ -59,9 +66,15 @@ export async function GET() {
       };
     }
     const check = checkImportable(entry.manifest, { latest, alreadyImported: imported });
-    return check.ok
-      ? { ...entry, imported, importable: true, import_error: null, warnings: check.warnings }
-      : { ...entry, imported, importable: false, import_error: check.error, warnings: [] };
+    if (check.ok) {
+      const dropped = findDroppedAreas(entry.manifest, lastImportedAreaRows);
+      const warnings =
+        dropped.length > 0
+          ? [...check.warnings, `前回の取り込みより件数が大きく減ったエリアがあります（${dropped.join(', ')}）。取り込む前に詳細を確認してください`]
+          : check.warnings;
+      return { ...entry, imported, importable: true, import_error: null, warnings };
+    }
+    return { ...entry, imported, importable: false, import_error: check.error, warnings: [] };
   });
 
   const body: RunsResponse = {

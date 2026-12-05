@@ -86,7 +86,18 @@ describe('fetchExistingListings', () => {
       [0, 1],
       [2, 3],
       [4, 5],
+      [5, 6],
     ]);
+  });
+
+  it('サーバー側の上限がpageSizeより小さくても全件取得する', async () => {
+    const all = Array.from({ length: 3 }, (_, i) => ({ listing_id: `L${i}`, is_active: true, area_key: 'chuo' }));
+    const range = vi.fn((from: number) => Promise.resolve({ data: all.slice(from, from + 1), error: null }));
+    const client = {
+      from: vi.fn(() => ({ select: vi.fn(() => ({ order: vi.fn(() => ({ range })) })) })),
+    } as unknown as SupabaseClient;
+
+    expect(await fetchExistingListings(client, 2)).toEqual(all);
   });
 
   it('エラーなら例外にする', async () => {
