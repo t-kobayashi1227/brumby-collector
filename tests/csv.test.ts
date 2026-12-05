@@ -2,8 +2,8 @@ import { describe, expect, it, afterEach } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { escapeCsvField, rowsToCsv, writeCsvFile } from '../lib/suumo/csv';
-import type { Row } from '../lib/suumo/parse';
+import { escapeCsvField, parseCsv, rowsToCsv, writeCsvFile } from '../lib/suumo/csv';
+import { CSV_COLUMNS, type Row } from '../lib/suumo/parse';
 
 function makeRow(overrides: Partial<Row> = {}): Row {
   return {
@@ -52,7 +52,7 @@ describe('escapeCsvField', () => {
 
 describe('rowsToCsv', () => {
   it('ヘッダー行と指定した列順でCSVを生成する', () => {
-    const csv = rowsToCsv([makeRow()]);
+    const csv = rowsToCsv([makeRow()], CSV_COLUMNS);
     const lines = csv.split('\r\n').filter(Boolean);
     expect(lines[0]).toBe(
       'fetched_on,listing_id,listing_url,city,ward,town,address_raw,price_man,land_area_m2,building_area_m2,layout,built_ym,station_raw,layout_rooms,layout_type,layout_storage,walk_minutes'
@@ -61,7 +61,7 @@ describe('rowsToCsv', () => {
   });
 
   it('欠損値は0に変換せず空文字のまま出力する', () => {
-    const csv = rowsToCsv([makeRow({ building_area_m2: '', built_ym: '' })]);
+    const csv = rowsToCsv([makeRow({ building_area_m2: '', built_ym: '' })], CSV_COLUMNS);
     const fields = csv.split('\r\n')[1].split(',');
     // building_area_m2 is the 10th column (index 9), built_ym is the last (index 11)
     expect(fields[9]).toBe('');
@@ -69,7 +69,7 @@ describe('rowsToCsv', () => {
   });
 
   it('0は欠損と区別して出力する', () => {
-    const csv = rowsToCsv([makeRow({ land_area_m2: '0' })]);
+    const csv = rowsToCsv([makeRow({ land_area_m2: '0' })], CSV_COLUMNS);
     const fields = csv.split('\r\n')[1].split(',');
     expect(fields[8]).toBe('0');
   });
@@ -77,12 +77,12 @@ describe('rowsToCsv', () => {
   it('カンマや改行を含む所在地もCSVとして正しくエスケープする', () => {
     const csv = rowsToCsv([
       makeRow({ address_raw: '新潟市中央区東大通1丁目1-1、2号棟\n（角地）' }),
-    ]);
+    ], CSV_COLUMNS);
     expect(csv).toContain('"新潟市中央区東大通1丁目1-1、2号棟\n（角地）"');
   });
 
   it('ヘッダーのみの場合は0件でも正常にCSVを生成する', () => {
-    const csv = rowsToCsv([]);
+    const csv = rowsToCsv([], CSV_COLUMNS);
     const lines = csv.split('\r\n').filter(Boolean);
     expect(lines).toHaveLength(1);
   });
@@ -100,7 +100,7 @@ describe('writeCsvFile', () => {
   it('BOM付きUTF-8でファイルを書き出す', () => {
     tmpDir = mkdtempSync(join(tmpdir(), 'suumo-csv-test-'));
     const filePath = join(tmpDir, 'out.csv');
-    writeCsvFile(filePath, [makeRow()]);
+    writeCsvFile(filePath, [makeRow()], CSV_COLUMNS);
 
     const buffer = readFileSync(filePath);
     expect(buffer[0]).toBe(0xef);
@@ -110,5 +110,39 @@ describe('writeCsvFile', () => {
     const text = readFileSync(filePath, 'utf8');
     expect(text.startsWith('﻿')).toBe(true);
     expect(text).toContain('listing_id');
+  });
+});
+
+describe('parseCsv', () => {
+  it('BOMとCRLFを扱い、行と列に分ける', () => {
+    expect(parseCsv('﻿a,b\r\n1,2\r\n')).toEqual([
+      ['a', 'b'],
+      ['1', '2'],
+    ]);
+  });
+
+  it('引用符で囲まれたカンマ・改行・二重引用符を復元する', () => {
+    expect(parseCsv('a,b\r\n"x,y","1\n2""3"\r\n')).toEqual([
+      ['a', 'b'],
+      ['x,y', '1\n2"3'],
+    ]);
+  });
+
+  it('空の項目を空文字として保持する', () => {
+    expect(parseCsv('a,b,c\r\n,,\r\n')).toEqual([
+      ['a', 'b', 'c'],
+      ['', '', ''],
+    ]);
+  });
+
+  it('末尾に改行がなくても最後の行を読む', () => {
+    expect(parseCsv('a\r\n1')).toEqual([['a'], ['1']]);
+  });
+
+  it('rowsToCsvの出力を読み戻すと元の値になる', () => {
+    const row = makeRow({ address_raw: '新潟市中央区東大通1丁目1-1、2号棟\n（角地）' });
+    const parsed = parseCsv(rowsToCsv([row], CSV_COLUMNS));
+    expect(parsed[0]).toEqual([...CSV_COLUMNS]);
+    expect(parsed[1][CSV_COLUMNS.indexOf('address_raw')]).toBe(row.address_raw);
   });
 });
