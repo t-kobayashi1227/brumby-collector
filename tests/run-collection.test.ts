@@ -170,14 +170,21 @@ describe('runCollection', () => {
   });
 
   it('collectAreaにcancelファイルを確認する関数を渡す', async () => {
+    // collectArea内のexpectは例外としてrunCollectionに握りつぶされるため、結果を外に取り出して検証する。
+    let before: boolean | undefined;
+    let after: boolean | undefined;
     const { deps, opts } = setup(async (area, shouldCancel) => {
-      expect(shouldCancel()).toBe(false);
+      before = shouldCancel();
       writeFileSync(join(runDir, CANCEL_FILE), '');
-      expect(shouldCancel()).toBe(true);
+      after = shouldCancel();
       return summary(area, { stopReason: 'cancelled' });
     });
     const manifest = await runCollection(opts, deps);
+    expect(before).toBe(false);
+    expect(after).toBe(true);
     expect(manifest.status).toBe('aborted');
+    expect(manifest.status_detail).not.toContain('予期しない');
+    expect(manifest.status_detail).toBe('中止が要求されたため停止しました');
   });
 
   it('複数エリアに同じ物件が出たら最初のエリアの行だけ残す', async () => {

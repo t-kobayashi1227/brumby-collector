@@ -68,9 +68,11 @@ async function main(): Promise<number> {
   const startedAt = new Date();
   const runId = givenRunId ?? makeRunId(startedAt);
 
-  // UI から起動された場合、UI が先に同じ pid でロックを書いている。自分以外が動いていれば止める。
+  // UI から起動された場合、UI が先にロックを書いている。ただし UI が記録する pid は起動した tsx CLI のもので、
+  // tsx はスクリプトを子の node プロセスで再起動するため pid は一致しない。
+  // そこで --run-id で渡された run_id が同じなら同じ回とみなし、別の run_id のロックが生きていれば止める。
   const active = getActiveLock(SUUMO_DATA_DIR);
-  if (active && active.pid !== process.pid) {
+  if (active && active.run_id !== runId) {
     console.log(`別の取得が実行中です（run_id: ${active.run_id}, pid: ${active.pid}）`);
     return 1;
   }
