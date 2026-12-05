@@ -1,4 +1,4 @@
-import { Dashboard } from './_components/Dashboard';
+import { SiteTabs } from './_components/SiteTabs';
 
 export default function Home() {
   return (
@@ -6,10 +6,10 @@ export default function Home() {
       <header>
         <h1 className="text-2xl font-semibold">brumby-collector</h1>
         <p className="text-sm text-zinc-600">
-          SUUMO（新潟県・中古一戸建て）の取得と、Supabaseへの取り込みを行います。取得結果を確認してから取り込んでください。
+          不動産ポータルサイトの掲載情報を取得し、内容を確認してからSupabaseへ取り込みます。
         </p>
       </header>
-      <Dashboard />
+      <SiteTabs />
     </main>
   );
 }

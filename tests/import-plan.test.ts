@@ -59,6 +59,7 @@ function row(id: string, areaKey: string, price = '1900'): CsvRow {
     built_ym: '',
     station_raw: '',
     walk_minutes: '',
+    image_url: '',
     lat: '',
     lng: '',
     geo_precision: '',

@@ -23,6 +23,7 @@ export interface SnapshotRecord {
   lat: number | null;
   lng: number | null;
   geo_precision: string | null;
+  image_url: string | null;
 }
 
 export type ListingUpsert = Omit<SnapshotRecord, 'observed_on'> & {
@@ -75,6 +76,7 @@ export function toSnapshotRecord(row: CsvRow): SnapshotRecord {
     lat: toNullableFloat(row.lat),
     lng: toNullableFloat(row.lng),
     geo_precision: toNullableText(row.geo_precision),
+    image_url: toNullableText(row.image_url),
   };
 }
 

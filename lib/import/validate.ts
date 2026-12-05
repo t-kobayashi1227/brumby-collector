@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { csvToRows, type CsvRow } from '../suumo/snapshotCsv';
-import { CSV_FILE, readManifest, type Manifest } from '../runs/manifest';
+import { CSV_FILE, readManifest, type Manifest, type Site } from '../runs/manifest';
 import { FLOAT_COLUMNS, INT_COLUMNS, toNullableFloat, toNullableInt } from './records';
 
 export interface LoadedRun {
@@ -16,10 +16,14 @@ export interface ImportedRunRef {
 
 export type LoadRunResult = { ok: true; run: LoadedRun } | { ok: false; error: string };
 
-export function loadRun(runDir: string): LoadRunResult {
+export function loadRun(runDir: string, site: Site = 'suumo'): LoadRunResult {
   const m = readManifest(runDir);
   if (!m.ok) return m;
   const manifest = m.manifest;
+  // 取り込み先のテーブルはサイトごとに分かれているため、別サイトの回を取り込まない。
+  if (manifest.site !== site) {
+    return { ok: false, error: `${site} の取り込みに、${manifest.site} の回は使えません` };
+  }
   if (manifest.status === 'running') {
     return { ok: false, error: '取得中、または途中で異常終了した回です' };
   }

@@ -36,6 +36,12 @@ export interface GeocodeResult {
 export const TOWN_POINTS_COLUMNS = ['city', 'ward', 'town', 'lat', 'lng'] as const;
 export const CHOME_POINTS_COLUMNS = ['city', 'ward', 'label', 'town', 'lat', 'lng'] as const;
 
+// 位置参照情報では町村が「北蒲原郡聖籠町」のように郡名付きで入っているが、取得側のエリア設定と
+// 住所の照合は郡名なしの「聖籠町」で行う。郡名を落として揃えないと、町村の物件はどの精度でも一致しない。
+export function stripGunPrefix(city: string): string {
+  return city.replace(/^.+?郡(?=.+[町村]$)/, '');
+}
+
 export function parseTownPointsCsv(csv: string): TownPoint[] {
   const lines = csv.split(/\r?\n/).filter((line) => line.trim().length > 0);
   if (lines.length === 0) return [];
@@ -51,7 +57,7 @@ export function parseTownPointsCsv(csv: string): TownPoint[] {
   return rows.map((line) => {
     const cells = line.split(',');
     return {
-      city: cells[cityIdx] ?? '',
+      city: stripGunPrefix(cells[cityIdx] ?? ''),
       ward: cells[wardIdx] ?? '',
       town: cells[townIdx] ?? '',
       lat: parseFloat(cells[latIdx]),
@@ -76,7 +82,7 @@ export function parseChomePointsCsv(csv: string): ChomePoint[] {
   return rows.map((line) => {
     const cells = line.split(',');
     return {
-      city: cells[cityIdx] ?? '',
+      city: stripGunPrefix(cells[cityIdx] ?? ''),
       ward: cells[wardIdx] ?? '',
       label: cells[labelIdx] ?? '',
       town: cells[townIdx] ?? '',

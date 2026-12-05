@@ -14,6 +14,7 @@ import {
   writeManifest,
   type AreaResult,
   type Manifest,
+  type Site,
 } from '../runs/manifest';
 import { jstDateString, jstIsoString } from '../runs/time';
 
@@ -23,6 +24,8 @@ export interface RunCollectionOptions {
   areas: AreaConfig[];
   maxPages: number;
   startedAt: Date;
+  // 行の組み立て（buildRow）と CSV の形式はサイト間で共通。manifest にどのサイトの回かを残す。
+  site?: Site;
 }
 
 // 通信・ジオコーディング・時刻は注入し、テストでは偽物に差し替える。
@@ -97,7 +100,7 @@ export async function runCollection(opts: RunCollectionOptions, deps: RunCollect
   mkdirSync(opts.runDir, { recursive: true });
   const manifest: Manifest = {
     schema_version: 1,
-    site: 'suumo',
+    site: opts.site ?? 'suumo',
     run_id: opts.runId,
     fetched_on: jstDateString(opts.startedAt),
     started_at: jstIsoString(opts.startedAt),

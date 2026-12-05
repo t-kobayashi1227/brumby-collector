@@ -9,6 +9,7 @@
     "lint": "eslint",
     "fetch": "tsx scripts/fetch-niigata.ts all",
     "fetch:chuo": "tsx scripts/fetch-niigata.ts niigatashichuo",
+    "fetch:athome": "tsx scripts/fetch-athome.ts all",
     "import": "tsx scripts/import-run.ts",
     "build:town-points": "tsx scripts/build-town-points.ts",
     "test": "vitest run"

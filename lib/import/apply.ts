@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Manifest } from '../runs/manifest';
+import type { Manifest, Site } from '../runs/manifest';
+import { SITE_CONFIGS } from '../sites';
 import { checkImportable, loadRun, type ImportedRunRef, type LoadedRun } from './validate';
 import { planImport, type ExistingListing, type ImportCounts, type ImportPlan } from './plan';
 import type { ListingUpsert, SnapshotRecord } from './records';
@@ -64,11 +65,15 @@ export function buildPayload(run: LoadedRun, plan: ImportPlan, expectedLatestRun
 }
 
 // Supabase（PostgREST）は1回の取得件数に上限（既定1000件）があるため、ページを分けて全件読む。
-export async function fetchExistingListings(client: SupabaseClient, pageSize = 1000): Promise<ExistingListing[]> {
+export async function fetchExistingListings(
+  client: SupabaseClient,
+  pageSize = 1000,
+  table = SITE_CONFIGS.suumo.listingsTable
+): Promise<ExistingListing[]> {
   const result: ExistingListing[] = [];
   for (let from = 0; ; ) {
     const { data, error } = await client
-      .from('suumo_listings')
+      .from(table)
       .select('listing_id, is_active, area_key')
       .order('listing_id')
       .range(from, from + pageSize - 1);
@@ -85,12 +90,13 @@ export async function fetchExistingListings(client: SupabaseClient, pageSize = 1
 
 export async function fetchImportState(
   client: SupabaseClient,
-  runId: string
+  runId: string,
+  site: Site = 'suumo'
 ): Promise<{ latest: ImportedRunRef | null; alreadyImported: boolean }> {
   const latestRes = await client
     .from('scrape_runs')
     .select('run_id, started_at')
-    .eq('site', 'suumo')
+    .eq('site', site)
     .order('started_at', { ascending: false })
     .limit(1);
   if (latestRes.error) throw new Error(`取り込み履歴の取得に失敗しました: ${latestRes.error.message}`);
@@ -98,7 +104,7 @@ export async function fetchImportState(
   const existsRes = await client
     .from('scrape_runs')
     .select('run_id')
-    .eq('site', 'suumo')
+    .eq('site', site)
     .eq('run_id', runId)
     .limit(1);
   if (existsRes.error) throw new Error(`取り込み履歴の取得に失敗しました: ${existsRes.error.message}`);
@@ -115,23 +121,25 @@ export interface ImportResult {
 
 export async function importRun(
   client: SupabaseClient,
-  runDir: string
+  runDir: string,
+  site: Site = 'suumo'
 ): Promise<{ ok: true; result: ImportResult } | { ok: false; error: string }> {
-  const loaded = loadRun(runDir);
+  const config = SITE_CONFIGS[site];
+  const loaded = loadRun(runDir, site);
   if (!loaded.ok) return loaded;
   const run = loaded.run;
 
   try {
-    const state = await fetchImportState(client, run.manifest.run_id);
+    const state = await fetchImportState(client, run.manifest.run_id, site);
     const check = checkImportable(run.manifest, state);
     if (!check.ok) return check;
 
-    const existing = await fetchExistingListings(client);
+    const existing = await fetchExistingListings(client, undefined, config.listingsTable);
     const plan = planImport(run, existing);
     const payload = buildPayload(run, plan, state.latest?.run_id ?? null);
 
     // 書き込みは DB 関数の中で1トランザクションにまとめる（途中で失敗すれば何も反映されない）。
-    const { error } = await client.rpc('apply_suumo_import', { payload });
+    const { error } = await client.rpc(config.importFunction, { payload });
     if (error) return { ok: false, error: `取り込みに失敗しました（何も反映されていません）: ${error.message}` };
 
     return { ok: true, result: { run_id: run.manifest.run_id, counts: plan.counts, warnings: check.warnings } };

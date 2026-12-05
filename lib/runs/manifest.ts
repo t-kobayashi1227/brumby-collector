@@ -8,6 +8,8 @@ export const CSV_FILE = 'listings.csv';
 export const LOG_FILE = 'fetch.log';
 export const CANCEL_FILE = 'cancel';
 
+export type Site = 'suumo' | 'athome';
+
 export type RunStatus = 'running' | 'completed' | 'partial' | 'aborted';
 
 export interface AreaResult {
@@ -29,7 +31,7 @@ export interface AreaResult {
 
 export interface Manifest {
   schema_version: 1;
-  site: 'suumo';
+  site: Site;
   run_id: string;
   fetched_on: string;
   started_at: string;
@@ -66,7 +68,7 @@ export function readManifest(runDir: string): ReadManifestResult {
   if (m.schema_version !== 1) {
     return { ok: false, error: `対応していないmanifestの形式です（schema_version: ${String(m.schema_version)}）` };
   }
-  if (m.site !== 'suumo' || typeof m.run_id !== 'string' || !RUN_ID_PATTERN.test(m.run_id)) {
+  if ((m.site !== 'suumo' && m.site !== 'athome') || typeof m.run_id !== 'string' || !RUN_ID_PATTERN.test(m.run_id)) {
     return { ok: false, error: 'manifestのsiteまたはrun_idが不正です' };
   }
   if (!Array.isArray(m.areas) || typeof m.csv_rows !== 'number' || typeof m.started_at !== 'string') {

@@ -24,6 +24,7 @@ function csvRow(overrides: Partial<CsvRow> = {}): CsvRow {
     built_ym: '',
     station_raw: '',
     walk_minutes: '',
+    image_url: '',
     lat: '37.91',
     lng: '',
     geo_precision: '',
@@ -40,6 +41,12 @@ describe('toSnapshotRecord', () => {
     expect(r.walk_minutes).toBeNull();
     expect(r.building_area_m2).toBeNull();
     expect(r.lng).toBeNull();
+    expect(r.image_url).toBeNull();
+  });
+
+  it('image_url をそのまま入れる', () => {
+    const r = toSnapshotRecord(csvRow({ image_url: 'https://img01.suumo.com/x.jpg' }));
+    expect(r.image_url).toBe('https://img01.suumo.com/x.jpg');
   });
 
   it('整数と小数を数値に変換し、fetched_onをobserved_onに入れる', () => {

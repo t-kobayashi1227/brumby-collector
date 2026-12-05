@@ -24,6 +24,7 @@ function makeRow(overrides: Partial<Row> = {}): Row {
     layout_type: 'LDK',
     layout_storage: '0',
     walk_minutes: '15',
+    image_url: '',
     ...overrides,
   };
 }

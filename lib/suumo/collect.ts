@@ -1,5 +1,5 @@
-import { fetchPage } from './fetch';
-import { parseListingPage, type RawListingItem } from './parse';
+import { fetchPage, type FetchResult } from './fetch';
+import { parseListingPage, type ParsedPage, type RawListingItem } from './parse';
 import { BASE_URL, type AreaConfig } from './areas';
 import type { StopReason } from './stopReason';
 
@@ -24,11 +24,31 @@ function pageUrl(listPath: string, page: number): string {
   return new URL(`${listPath}?page=${page}`, BASE_URL).toString();
 }
 
+// サイトごとに違うのは「ページの URL」「取得」「解析」だけなので、それを差し替えられるようにしている。
+export interface PageSource {
+  pageUrl: (listPath: string, page: number) => string;
+  fetch: (url: string) => Promise<FetchResult>;
+  parse: (html: string, area: AreaConfig) => ParsedPage;
+}
+
 export async function collectArea(
   area: AreaConfig,
   userAgent: string,
   maxPages: number,
   shouldCancel: () => boolean = () => false
+): Promise<AreaRunSummary> {
+  return collectAreaPages(area, maxPages, shouldCancel, {
+    pageUrl,
+    fetch: (url) => fetchPage(url, userAgent),
+    parse: (html, a) => parseListingPage(html, BASE_URL, a.listPath),
+  });
+}
+
+export async function collectAreaPages(
+  area: AreaConfig,
+  maxPages: number,
+  shouldCancel: () => boolean,
+  source: PageSource
 ): Promise<AreaRunSummary> {
   const rawItems: RawListingItem[] = [];
   let sawNoResults = false;
@@ -42,8 +62,8 @@ export async function collectArea(
       stopReason = 'cancelled';
       break;
     }
-    const url = pageUrl(area.listPath, page);
-    const result = await fetchPage(url, userAgent);
+    const url = source.pageUrl(area.listPath, page);
+    const result = await source.fetch(url);
 
     if (result.status === 'blocked') {
       stopReason = 'blocked';
@@ -57,7 +77,7 @@ export async function collectArea(
     }
 
     pagesFetched += 1;
-    const parsed = parseListingPage(result.html, BASE_URL, area.listPath);
+    const parsed = source.parse(result.html, area);
 
     if (!parsed.recognized) {
       stopReason = 'parse_unrecognized';

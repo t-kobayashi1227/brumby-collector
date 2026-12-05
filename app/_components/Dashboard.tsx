@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FetchStatusResponse, RunSummary, RunsResponse } from '@/lib/runs/apiTypes';
 import { DROP_WARN_RATIO } from '@/lib/runs/dropCheck';
-import type { Manifest } from '@/lib/runs/manifest';
+import type { Manifest, Site } from '@/lib/runs/manifest';
 import { formatStopReason } from '@/lib/suumo/stopReason';
 
 const STATUS_LABEL: Record<Manifest['status'], string> = {
@@ -18,6 +18,12 @@ const STATUS_CLASS: Record<Manifest['status'], string> = {
   completed: 'bg-green-100 text-green-800',
   partial: 'bg-amber-100 text-amber-800',
   aborted: 'bg-red-100 text-red-800',
+};
+
+// 画面の文言だけはサイトごとに変える（取得の仕組み・取り込みの判定は共通）。
+const SITE_TEXT: Record<Site, { fetchButton: string; startedNote: string }> = {
+  suumo: { fetchButton: '新潟県全域を取得', startedNote: '新潟県全域で数十分かかります。' },
+  athome: { fetchButton: '新潟県全域を取得', startedNote: '新潟県全域（37エリア）で数十分かかります。' },
 };
 
 type Message = { kind: 'info' | 'error'; text: string } | null;
@@ -39,7 +45,9 @@ function StatusBadge({ status }: { status: Manifest['status'] }) {
   return <span className={`rounded px-2 py-0.5 text-xs font-medium ${STATUS_CLASS[status]}`}>{STATUS_LABEL[status]}</span>;
 }
 
-export function Dashboard() {
+export function Dashboard({ site }: { site: Site }) {
+  const q = `site=${site}`;
+  const text = SITE_TEXT[site];
   const [fetchStatus, setFetchStatus] = useState<FetchStatusResponse | null>(null);
   const [runs, setRuns] = useState<RunsResponse | null>(null);
   const [message, setMessage] = useState<Message>(null);
@@ -49,15 +57,15 @@ export function Dashboard() {
   const wasActive = useRef(false);
 
   const loadFetchStatus = useCallback(async () => {
-    const res = await fetch('/api/fetch', { cache: 'no-store' });
+    const res = await fetch(`/api/fetch?${q}`, { cache: 'no-store' });
     if (res.ok) setFetchStatus((await res.json()) as FetchStatusResponse);
     setNow(Date.now());
-  }, []);
+  }, [q]);
 
   const loadRuns = useCallback(async () => {
-    const res = await fetch('/api/runs', { cache: 'no-store' });
+    const res = await fetch(`/api/runs?${q}`, { cache: 'no-store' });
     if (res.ok) setRuns((await res.json()) as RunsResponse);
-  }, []);
+  }, [q]);
 
   useEffect(() => {
     const tickStatus = () => void loadFetchStatus();
@@ -83,8 +91,8 @@ export function Dashboard() {
     setBusy(true);
     setMessage(null);
     try {
-      const { run_id } = await postJson<{ run_id: string }>('/api/fetch');
-      setMessage({ kind: 'info', text: `取得を開始しました（${run_id}）。新潟県全域で数十分かかります。` });
+      const { run_id } = await postJson<{ run_id: string }>(`/api/fetch?${q}`);
+      setMessage({ kind: 'info', text: `取得を開始しました（${run_id}）。${text.startedNote}` });
       await loadFetchStatus();
     } catch (err) {
       setMessage({ kind: 'error', text: (err as Error).message });
@@ -96,7 +104,7 @@ export function Dashboard() {
   const cancelFetch = async () => {
     if (!window.confirm('取得を中止しますか？ 取れた分までは保存されます。')) return;
     try {
-      await postJson('/api/fetch/cancel');
+      await postJson(`/api/fetch/cancel?${q}`);
       setMessage({ kind: 'info', text: '中止を要求しました。現在のページの処理が終わり次第止まります。' });
       await loadFetchStatus();
     } catch (err) {
@@ -105,13 +113,13 @@ export function Dashboard() {
   };
 
   const importRun = async (run: RunSummary) => {
-    const lines = [`${run.run_id} を Supabase に取り込みますか？`, ...run.warnings.map((w) => `・${w}`)];
+    const lines = [`${run.run_id}（${site}）を Supabase に取り込みますか？`, ...run.warnings.map((w) => `・${w}`)];
     if (!window.confirm(lines.join('\n'))) return;
     setBusy(true);
     setMessage(null);
     try {
       const result = await postJson<{ counts: { new: number; updated: number; reappeared: number; ended: number } }>(
-        `/api/runs/${run.run_id}/import`
+        `/api/runs/${run.run_id}/import?${q}`
       );
       const c = result.counts;
       setMessage({
@@ -147,10 +155,10 @@ export function Dashboard() {
           <button
             type="button"
             onClick={startFetch}
-            disabled={busy || active !== null}
+            disabled={busy || active !== null || fetchStatus?.fetch_enabled === false}
             className="rounded bg-zinc-900 px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-40"
           >
-            新潟県全域を取得
+            {text.fetchButton}
           </button>
           {active && (
             <button
@@ -163,6 +171,9 @@ export function Dashboard() {
             </button>
           )}
         </div>
+        {fetchStatus?.fetch_disabled_reason && (
+          <p className="text-sm text-amber-700">{fetchStatus.fetch_disabled_reason}</p>
+        )}
         {active && (
           <div className="text-sm text-zinc-700">
             取得中: {active.run_id}（経過 {elapsed(active.started_at, now)}）

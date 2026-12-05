@@ -8,6 +8,9 @@ const CAPTCHA_MARKERS = [
   'アクセスが集中',
   '自動的なアクセス',
   '不正なアクセス',
+  // アットホームの画像認証画面（GeeTest）。2026-12-05 の確認で返ってきた画面の文言と初期化処理。
+  'initgeetest',
+  '認証にご協力ください',
 ];
 
 let lastRequestAt = 0;
@@ -72,6 +75,11 @@ async function getWithRetry(url: string, userAgent: string): Promise<FetchResult
       if (BLOCK_STATUS_CODES.has(status)) {
         return { status: 'blocked', httpStatus: status, reason: `HTTP ${status}` };
       }
+      // 画像認証の画面は 200 以外（アットホームでは 405）で返ることがあるため、ステータスより先に本文で判定する。
+      // ここで通信エラー扱いにすると、ブロックされたまま次のエリアの取得へ進んでしまう。
+      if (looksLikeCaptcha(body)) {
+        return { status: 'blocked', httpStatus: status, reason: 'CAPTCHA/確認画面を検知' };
+      }
       if (status >= 500 && status < 600) {
         lastError = `HTTP ${status}`;
         attempt += 1;
@@ -80,9 +88,6 @@ async function getWithRetry(url: string, userAgent: string): Promise<FetchResult
       }
       if (status < 200 || status >= 300) {
         return { status: 'error', reason: `HTTP ${status}` };
-      }
-      if (looksLikeCaptcha(body)) {
-        return { status: 'blocked', httpStatus: status, reason: 'CAPTCHA/確認画面を検知' };
       }
       return { status: 'ok', html: body };
     } catch (err) {

@@ -21,7 +21,7 @@ export interface ImportPlan {
   counts: ImportCounts;
 }
 
-// 既存の suumo_listings の状態と今回の回の内容から、反映する内容を計算する（DB には触れない）。
+// 既存の {site}_listings の状態と今回の回の内容から、反映する内容を計算する（DB には触れない）。
 export function planImport(run: LoadedRun, existing: ExistingListing[]): ImportPlan {
   const { manifest, rows } = run;
   const existingById = new Map(existing.map((e) => [e.listing_id, e]));

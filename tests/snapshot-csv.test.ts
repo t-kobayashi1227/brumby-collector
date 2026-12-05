@@ -24,6 +24,7 @@ function makeCsvRow(overrides: Partial<CsvRow> = {}): CsvRow {
     built_ym: '1998-05',
     station_raw: 'JR信越本線「新潟」徒歩15分',
     walk_minutes: '15',
+    image_url: '',
     lat: '37.9',
     lng: '139.06',
     geo_precision: 'chome',
@@ -61,5 +62,18 @@ describe('csvToRows', () => {
 
   it('空のテキストはエラーにする', () => {
     expect(csvToRows('').ok).toBe(false);
+  });
+
+  it('image_url を書き出して読み戻せる', () => {
+    const rows = [makeCsvRow({ image_url: 'https://img01.suumo.com/jj/resizeImage?src=a&w=192&h=144' })];
+    expect(SNAPSHOT_CSV_COLUMNS).toContain('image_url');
+    expect(csvToRows(rowsToCsv(rows, SNAPSHOT_CSV_COLUMNS))).toEqual({ ok: true, rows });
+  });
+
+  it('image_url 列がない旧形式のCSVも読み、image_url を空文字にする', () => {
+    const legacyColumns = SNAPSHOT_CSV_COLUMNS.filter((c) => c !== 'image_url');
+    const row = makeCsvRow();
+    const result = csvToRows(rowsToCsv([row], legacyColumns));
+    expect(result).toEqual({ ok: true, rows: [{ ...row, image_url: '' }] });
   });
 });

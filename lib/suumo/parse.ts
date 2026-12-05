@@ -11,6 +11,8 @@ export interface RawListingItem {
   layoutText: string | null;
   builtText: string | null;
   stationText: string | null;
+  // 一覧に載っている物件写真の1枚目（メイン画像）の URL。取れないサイトや写真のない掲載では null／省略。
+  imageUrl?: string | null;
 }
 
 export interface ParsedPage {
@@ -38,6 +40,7 @@ export interface Row {
   layout_type: string;
   layout_storage: string;
   walk_minutes: string;
+  image_url: string;
 }
 
 export const CSV_COLUMNS: (keyof Row)[] = [
@@ -87,6 +90,30 @@ function resolveUrl(href: string, baseUrl: string): string | null {
   } catch {
     return null;
   }
+}
+
+// SUUMO の物件写真は gazo/bukken 配下にある（担当者の写真は gazo/kaisha、動画アイコンは別ドメイン）。
+// 一覧の写真は遅延読み込みで、本来の URL は rel 属性に入り、src は 1px の data: 画像になっている。
+const LISTING_PHOTO_PATTERN = /gazo(?:\/|%2F)bukken(?:\/|%2F)/i;
+// 写真のない掲載には、同じ gazo/bukken 配下の共通ダミー画像（gazo/bukken/system/img/Dummy_Photo_...）が出る。
+const PLACEHOLDER_PHOTO_PATTERN = /gazo(?:\/|%2F)bukken(?:\/|%2F)system(?:\/|%2F)|Dummy_Photo/i;
+
+function extractMainImageUrl(
+  $: cheerio.CheerioAPI,
+  scope: cheerio.Cheerio<AnyNode>,
+  baseUrl: string
+): string | null {
+  for (const el of scope.find('img').toArray()) {
+    for (const attr of ['rel', 'src', 'data-src']) {
+      const value = $(el).attr(attr)?.trim();
+      if (!value || value.startsWith('data:')) continue;
+      if (!LISTING_PHOTO_PATTERN.test(value)) continue;
+      if (PLACEHOLDER_PHOTO_PATTERN.test(value)) continue;
+      const absolute = resolveUrl(value, baseUrl);
+      if (absolute) return absolute;
+    }
+  }
+  return null;
 }
 
 function findItemScope($: cheerio.CheerioAPI, anchor: AnyNode) {
@@ -197,6 +224,7 @@ export function parseListingPage(html: string, baseUrl: string, listPathPrefix: 
     const builtText = extractLabeledValue($, scope, LABELS.built);
     const stationValues = extractAllLabeledValues($, scope, LABELS.station);
     const stationText = stationValues.length > 0 ? stationValues.join('／') : null;
+    const imageUrl = extractMainImageUrl($, scope, baseUrl);
 
     return {
       listingId,
@@ -208,6 +236,7 @@ export function parseListingPage(html: string, baseUrl: string, listPathPrefix: 
       buildingAreaText,
       layoutText,
       builtText,
+      imageUrl,
     };
   });
 
@@ -265,17 +294,19 @@ export interface Layout {
 
 // NFKC folds full-width forms (４ＬＤＫ＋Ｓ) into ASCII so one pattern covers both.
 // "S" counts 納戸 separately: it is not a legal living room, so it is kept out of rooms.
-const LAYOUT_PATTERN = /^(?:(\d+)([LDK]+)|ワンルーム)(?:\+(\d*)S)?/;
+// アットホームは納戸を部屋数の直後に書く（5SLDK = 5LDK+S）ため、その形も受け付ける。
+const LAYOUT_PATTERN = /^(?:(\d+)(S?)([LDK]+)|ワンルーム)(?:\+(\d*)S)?/;
 
 export function parseLayout(text: string | null): Layout | null {
   if (!text) return null;
   const match = text.normalize('NFKC').trim().match(LAYOUT_PATTERN);
   if (!match) return null;
-  const storage = match[3] === undefined ? 0 : match[3] === '' ? 1 : parseInt(match[3], 10);
+  const plusStorage = match[4] === undefined ? 0 : match[4] === '' ? 1 : parseInt(match[4], 10);
+  const storage = plusStorage + (match[2] === 'S' ? 1 : 0);
   if (match[1] === undefined) {
     return { rooms: 1, type: 'R', storage };
   }
-  return { rooms: parseInt(match[1], 10), type: match[2], storage };
+  return { rooms: parseInt(match[1], 10), type: match[3], storage };
 }
 
 // Only plain 徒歩 entries count. "バスN分停歩N分" (walk from a bus stop after a ride)
@@ -399,6 +430,7 @@ export function buildRow(item: RawListingItem, ctx: BuildRowContext): BuildRowRe
     layout_type: layout ? layout.type : '',
     layout_storage: layout ? String(layout.storage) : '',
     walk_minutes: walkMinutes !== null ? String(walkMinutes) : '',
+    image_url: item.imageUrl ?? '',
   };
 
   return { status: 'ok', row };

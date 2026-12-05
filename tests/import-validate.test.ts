@@ -65,6 +65,7 @@ function csvRow(overrides: Partial<CsvRow> = {}): CsvRow {
     built_ym: '',
     station_raw: '',
     walk_minutes: '',
+    image_url: '',
     lat: '',
     lng: '',
     geo_precision: '',
@@ -89,6 +90,12 @@ describe('loadRun', () => {
     const result = loadRun(dir);
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.run.rows[0].listing_id).toBe('1001');
+  });
+
+  it('指定したサイトと違うサイトの回は読み込まない', () => {
+    writeRun(manifest({ site: 'athome' }), [csvRow()]);
+    expect(loadRun(dir)).toEqual({ ok: false, error: 'suumo の取り込みに、athome の回は使えません' });
+    expect(loadRun(dir, 'athome').ok).toBe(true);
   });
 
   it('取得中の回は読み込まない', () => {

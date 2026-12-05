@@ -15,7 +15,7 @@ cp .env.example .env.local
 - `FETCH_UA`（任意）：SUUMOへのアクセス時に送るUser-Agent。未設定なら既定値（`brumby-collector/0.1`）を使う。
   連絡先を含めると、サイト運営側が異常なアクセスに気づいた際にブロックの前に連絡してもらえる可能性がある、という程度のマナー的な項目であり必須ではない。
 - `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY`（任意）：Supabaseプロジェクトの接続情報
-  （`supabase/migrations/0001`〜`0004` のマイグレーションを適用済みのプロジェクト）。
+  （`supabase/migrations/0001`〜`0007` のマイグレーションを適用済みのプロジェクト。0005・0007 はアットホーム用）。
   未設定の場合も取得（CSV出力）はできますが、Supabaseへの取り込みはできません。
 
 ## 使い方（UI）
@@ -44,6 +44,27 @@ npm run import -- <run_id>
 ```
 
 `MAX_PAGES` 環境変数で1エリアあたりの最大取得ページ数を変更できます（既定100）。上限に達したエリアは「最後まで取り切れていない」扱いになり、掲載終了の判定をしません。
+
+## アットホームの取得（既定では無効）
+
+利用の可否を担当者に確認中のため、既定では動きません。確認がとれた場合だけ、`.env.local` に次の2つを設定します。
+
+- `ATHOME_FETCH_ENABLED=1`
+- `ATHOME_FETCH_UA`：アクセス時に送るUser-Agent。アットホームはUser-Agentでボットを判定しており、既定の `brumby-collector/0.1` では画像認証の画面になる
+
+```bash
+# 対象エリアを取得（data/athome/<run_id>/ に listings.csv・manifest.json・fetch.log を出力）
+npm run fetch:athome
+
+# 1エリアだけ取得
+npx tsx scripts/fetch-athome.ts niigata_chuo
+```
+
+- 対象は新潟県全域の37エリア（新潟市8区・19市・10町村、`lib/athome/areas.ts`）。CSVの列はSUUMOと同じ
+- SUUMOと同じく、robots.txtの確認・3秒間隔・403/429/画像認証の検知で全体を停止する。画像認証を解く・Cookieを使い回す・IPを変えるといった回避はしない
+- `MAX_PAGES` の既定は50
+- 画面では上部の「アットホーム」タブから、取得・取り込みができる。コマンドで取り込む場合は `npm run import -- <run_id> --site athome`
+- 取り込み先は `athome_snapshots` / `athome_listings`（`supabase/migrations/0005_add_athome_tables.sql`）。取り込みのルールはSUUMOと同じ
 
 ## データの保存方法
 

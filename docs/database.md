@@ -2,7 +2,7 @@
 
 SUUMOから取得した新潟県の中古一戸建ての掲載情報を、Supabase（プロジェクト brumby-poc）にどう保存しているかの解説です。別プロジェクトや分析でデータを使う人向けに書いています。
 
-- テーブルの定義：`supabase/migrations/0003_rebuild_listings_with_snapshots.sql`、権限は `0004_grant_table_privileges.sql`
+- テーブルの定義：`supabase/migrations/0003_rebuild_listings_with_snapshots.sql`、権限は `0004_grant_table_privileges.sql`、メイン画像のURLは `0006_add_suumo_image_url.sql`。アットホーム用は `0005_add_athome_tables.sql` と `0007_add_athome_image_url.sql`
 - 設計の経緯：`docs/superpowers/specs/2026-12-05-suumo-csv-import-ui-design.md`
 
 ---
@@ -15,7 +15,9 @@ Supabaseのダッシュボード（Table Editor の `public` スキーマ）に�
 |---|---|---|---|---|
 | `suumo_listings` | テーブル | このツール | 必要 | 物件ごとの最新の状態（1物件1行）。別プロジェクトが主に読む |
 | `suumo_snapshots` | テーブル | このツール | 必要 | 取得のたびの全件記録。分析の元データ |
-| `scrape_runs` | テーブル | このツール | 必要 | 取り込んだ回の記録 |
+| `athome_listings` | テーブル | このツール | 必要 | アットホームの物件ごとの最新の状態。列は `suumo_listings` と同じ |
+| `athome_snapshots` | テーブル | このツール | 必要 | アットホームの取得のたびの全件記録。列は `suumo_snapshots` と同じ |
+| `scrape_runs` | テーブル | このツール | 必要 | 取り込んだ回の記録（`site` 列で SUUMO とアットホームを区別） |
 | `scrape_run_areas` | テーブル | このツール | 必要 | 回ごと・エリアごとの取得結果。掲載終了を判定した根拠 |
 | `spatial_ref_sys` | テーブル | PostGIS（拡張機能） | 必要 | 座標系の定義表。緯度経度の計算に使う |
 | `geometry_columns` | ビュー | PostGIS（拡張機能） | 必要 | 位置情報の列の一覧（自動で作られる） |
@@ -29,7 +31,7 @@ Supabaseのダッシュボード（Table Editor の `public` スキーマ）に�
 
 ### 関数
 
-テーブルとは別に、取り込み用の関数 `apply_suumo_import` が1つあります。取り込みを「全部成功するか、全部取り消されるか」のどちらかにするための関数です。サーバー側の鍵（service_role）からしか呼べません。
+テーブルとは別に、取り込み用の関数 `apply_suumo_import` と `apply_athome_import`（アットホーム用、中身は同じ）があります。取り込みを「全部成功するか、全部取り消されるか」のどちらかにするための関数です。サーバー側の鍵（service_role）からしか呼べません。
 
 ---
 
@@ -91,6 +93,7 @@ scrape_runs（回）  1 ─┬─ 多  scrape_run_areas（回 × エリア）
 | `lat` / `lng` | double precision | 緯度・経度 | `37.922435` / `139.152211` |
 | `location` | geography | 地図上の点。`lat` と `lng` から自動計算される。距離の検索に使う | — |
 | `geo_precision` | text | 位置の精度（下の表を参照） | `chome` |
+| `image_url` | text | メイン画像のURL。一覧ページに載っている物件写真の1枚目の縮小版（192×144）。写真のない掲載では空 | `https://img01.suumo.com/jj/resizeImage?src=...&w=192&h=144` |
 | `first_seen_on` | date | 初回掲載日（初めて見つけた取得日） | `2026-12-05` |
 | `last_seen_on` | date | 最終確認日（最後に見えた取得日） | `2026-12-05` |
 | `last_run_id` | text | 最後に見えた回の `run_id` | `20261205-111842` |
@@ -109,12 +112,18 @@ scrape_runs（回）  1 ─┬─ 多  scrape_run_areas（回 × エリア）
 | `city` | 市の代表点 |
 | 空 | 住所から位置を特定できなかった（緯度経度も空） |
 
+**メイン画像（`image_url`）について**
+
+- SUUMOの画像サーバー上のURLを保存しているだけで、画像そのものは保存していません。SUUMO側で掲載が終わると表示できなくなることがあります
+- アットホームの `image_url` は、一覧ページに埋め込まれたデータの写真1枚目（`https://www.athome.co.jp/image_files/path/...`）です。こちらも画像そのものは保存していません
+- 物件写真の著作権は掲載元（不動産会社など）にあります。社内の分析や確認に使う分には問題になりにくいですが、別プロジェクトで一般に公開する画面に表示する場合は、利用条件を確認してください
+
 ### 3.2 `suumo_snapshots`：取得のたびの全件記録
 
 **分析の元データです。** 取り込みのたびに、その回に見えた物件を全件、全項目そのまま追記します。削除も上書きもしません。
 
 - 主キー：`run_id` と `listing_id` の組み合わせ（同じ回に同じ物件は1行だけ）
-- 物件の項目（`listing_url`〜`geo_precision`）は `suumo_listings` と同じです。ただし `location` はありません
+- 物件の項目（`listing_url`〜`geo_precision`、`image_url`）は `suumo_listings` と同じです。ただし `location` はありません
 - 固有の列は次のとおりです
 
 | 列 | 内容 |

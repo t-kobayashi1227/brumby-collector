@@ -4,6 +4,7 @@ import {
   geocodeAddress,
   parseChomePointsCsv,
   parseTownPointsCsv,
+  stripGunPrefix,
   TownPointIndex,
 } from '../lib/geocode/townPoints';
 
@@ -211,5 +212,22 @@ describe('geocodeAddress', () => {
   it('住所がない場合は ward/city 精度にフォールバックする', () => {
     const result = geocodeAddress(null, '新潟市', '中央区', townIndex, chomeIndex);
     expect(result?.precision).toBe('ward');
+  });
+});
+
+describe('町村の郡名', () => {
+  it('郡名を落として、エリア設定の町村名（聖籠町など）に揃える', () => {
+    expect(stripGunPrefix('北蒲原郡聖籠町')).toBe('聖籠町');
+    expect(stripGunPrefix('岩船郡粟島浦村')).toBe('粟島浦村');
+    expect(stripGunPrefix('長岡市')).toBe('長岡市');
+    expect(stripGunPrefix('新潟市')).toBe('新潟市');
+  });
+
+  it('郡名付きの位置参照情報でも、町村の住所から緯度経度を求められる', () => {
+    const csv = ['city,ward,town,lat,lng', '北蒲原郡聖籠町,,大字網代浜,38.001786,139.261641'].join('\n');
+    const index = new TownPointIndex(parseTownPointsCsv(csv));
+    const empty = new ChomePointIndex([]);
+    const result = geocodeAddress('北蒲原郡聖籠町大字網代浜1346-6', '聖籠町', '', index, empty);
+    expect(result).toMatchObject({ precision: 'town', town: '大字網代浜' });
   });
 });

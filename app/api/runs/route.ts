@@ -1,14 +1,17 @@
-import { connection } from 'next/server';
+import { connection, type NextRequest } from 'next/server';
 import { createServiceClient } from '@/lib/db/supabaseClient';
 import { checkImportable, type ImportedRunRef } from '@/lib/import/validate';
 import { findDroppedAreas } from '@/lib/runs/dropCheck';
 import { getActiveLock } from '@/lib/runs/lock';
 import { listRuns } from '@/lib/runs/listRuns';
-import { SUUMO_DATA_DIR } from '@/lib/runs/paths';
+import { SITE_CONFIGS, parseSiteParam } from '@/lib/sites';
 import type { ImportHistoryRow, RunSummary, RunsResponse } from '@/lib/runs/apiTypes';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   await connection();
+  const site = parseSiteParam(req.nextUrl.searchParams.get('site'));
+  if (!site) return Response.json({ error: '不明なサイトです' }, { status: 400 });
+  const { dataDir } = SITE_CONFIGS[site];
   const client = createServiceClient();
   let imports: (ImportHistoryRow & { started_at: string })[] = [];
   let lastImportedAreaRows: Record<string, number> = {};
@@ -20,7 +23,7 @@ export async function GET() {
       .select(
         'run_id, started_at, fetched_on, status, csv_rows, new_count, updated_count, ended_count, reappeared_count, imported_at'
       )
-      .eq('site', 'suumo')
+      .eq('site', site)
       .order('started_at', { ascending: false });
     if (res.error) {
       dbError = res.error.message;
@@ -30,7 +33,7 @@ export async function GET() {
         const areaRes = await client
           .from('scrape_run_areas')
           .select('area_key, row_count')
-          .eq('site', 'suumo')
+          .eq('site', site)
           .eq('run_id', imports[0].run_id);
         if (areaRes.error) dbError = areaRes.error.message;
         else {
@@ -46,9 +49,9 @@ export async function GET() {
   const latest: ImportedRunRef | null = imports[0] ? { run_id: imports[0].run_id, started_at: imports[0].started_at } : null;
   const canCheck = client !== null && dbError === null;
 
-  const active = getActiveLock(SUUMO_DATA_DIR);
+  const active = getActiveLock(dataDir);
 
-  const runs: RunSummary[] = listRuns(SUUMO_DATA_DIR).map((base) => {
+  const runs: RunSummary[] = listRuns(dataDir).map((base) => {
     // manifest が running のまま、動いている取得プロセスも無い回は、途中で落ちた回。
     const stale = base.manifest?.status === 'running' && active?.run_id !== base.run_id;
     const entry = { ...base, stale };

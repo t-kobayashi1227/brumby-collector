@@ -8,6 +8,9 @@ export interface FetchStatusResponse {
   manifest: Manifest | null;
   log_tail: string[];
   cancel_requested: boolean;
+  // 取得を始められるか（アットホームは .env.local で有効にしない限り始められない）
+  fetch_enabled: boolean;
+  fetch_disabled_reason: string | null;
 }
 
 export interface RunSummary {
