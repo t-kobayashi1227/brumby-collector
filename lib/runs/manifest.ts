@@ -1,6 +1,6 @@
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { StopReason } from '../suumo/stopReason';
+import type { StopReason } from '../collector/stopReason';
 import { RUN_ID_PATTERN } from './time';
 
 export const MANIFEST_FILE = 'manifest.json';

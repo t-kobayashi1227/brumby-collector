@@ -1,9 +1,9 @@
 # データベース解説書（brumby-collector）
 
-SUUMOから取得した新潟県の中古一戸建ての掲載情報を、Supabase（プロジェクト brumby-poc）にどう保存しているかの解説です。別プロジェクトや分析でデータを使う人向けに書いています。
+SUUMO・アットホームから取得した新潟県の中古一戸建ての掲載情報を、Supabase（プロジェクト brumby-poc）にどう保存しているかの解説です。別プロジェクトや分析でデータを使う人向けに書いています。
 
 - テーブルの定義：`supabase/migrations/0003_rebuild_listings_with_snapshots.sql`、権限は `0004_grant_table_privileges.sql`、メイン画像のURLは `0006_add_suumo_image_url.sql`。アットホーム用は `0005_add_athome_tables.sql` と `0007_add_athome_image_url.sql`
-- 設計の経緯：`docs/superpowers/specs/2026-12-05-suumo-csv-import-ui-design.md`
+- 設計書：`docs/design.md`
 
 ---
 

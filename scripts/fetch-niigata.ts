@@ -1,10 +1,12 @@
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { checkRobotsAllowed, getUserAgent } from '../lib/suumo/fetch';
-import { ALL_AREAS, BASE_URL, findAreaByKey, type AreaConfig } from '../lib/suumo/areas';
+import { checkRobotsAllowed } from '../lib/collector/fetch';
+import { runCollection } from '../lib/collector/runCollection';
+import { toCsvRow } from '../lib/collector/toCsvRow';
+import type { AreaConfig } from '../lib/collector/types';
+import { ALL_AREAS, BASE_URL, findAreaByKey } from '../lib/suumo/areas';
 import { collectArea } from '../lib/suumo/collect';
-import { toCsvRow } from '../lib/suumo/toCsvRow';
-import { runCollection } from '../lib/suumo/runCollection';
+import { getUserAgent } from '../lib/suumo/userAgent';
 import { LOG_FILE } from '../lib/runs/manifest';
 import { SUUMO_DATA_DIR, runDirOf } from '../lib/runs/paths';
 import { makeRunId, RUN_ID_PATTERN } from '../lib/runs/time';
@@ -78,7 +80,7 @@ async function main(): Promise<number> {
   }
   writeLock(SUUMO_DATA_DIR, { pid: process.pid, run_id: runId, started_at: startedAt.toISOString() });
 
-  const runDir = runDirOf(runId);
+  const runDir = runDirOf(runId, SUUMO_DATA_DIR);
   mkdirSync(runDir, { recursive: true });
   const log = (line: string) => {
     console.log(line);
@@ -93,7 +95,7 @@ async function main(): Promise<number> {
     log(`対象エリア数: ${areasOrError.length} / MAX_PAGES: ${maxPages}`);
 
     const manifest = await runCollection(
-      { runId, runDir, areas: areasOrError, maxPages, startedAt },
+      { runId, runDir, areas: areasOrError, maxPages, startedAt, site: 'suumo' },
       {
         checkRobots: (paths) => checkRobotsAllowed(BASE_URL, paths, userAgent),
         collectArea: (area, shouldCancel) => collectArea(area, userAgent, maxPages, shouldCancel),

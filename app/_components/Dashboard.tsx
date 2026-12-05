@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FetchStatusResponse, RunSummary, RunsResponse } from '@/lib/runs/apiTypes';
 import { DROP_WARN_RATIO } from '@/lib/runs/dropCheck';
 import type { Manifest, Site } from '@/lib/runs/manifest';
-import { formatStopReason } from '@/lib/suumo/stopReason';
+import { formatStopReason } from '@/lib/collector/stopReason';
 
 const STATUS_LABEL: Record<Manifest['status'], string> = {
   running: '取得中',
@@ -22,7 +22,7 @@ const STATUS_CLASS: Record<Manifest['status'], string> = {
 
 // 画面の文言だけはサイトごとに変える（取得の仕組み・取り込みの判定は共通）。
 const SITE_TEXT: Record<Site, { fetchButton: string; startedNote: string }> = {
-  suumo: { fetchButton: '新潟県全域を取得', startedNote: '新潟県全域で数十分かかります。' },
+  suumo: { fetchButton: '新潟県全域を取得', startedNote: '新潟県全域（36エリア）で数十分かかります。' },
   athome: { fetchButton: '新潟県全域を取得', startedNote: '新潟県全域（37エリア）で数十分かかります。' },
 };
 

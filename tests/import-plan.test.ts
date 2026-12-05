@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CsvRow } from '../lib/suumo/snapshotCsv';
+import type { CsvRow } from '../lib/collector/snapshotCsv';
 import type { AreaResult, Manifest } from '../lib/runs/manifest';
 import { planImport, type ExistingListing } from '../lib/import/plan';
 
@@ -73,7 +73,7 @@ const existing = (id: string, areaKey: string, isActive = true): ExistingListing
 });
 
 describe('planImport', () => {
-  it('設計書5.3の例: A更新・B掲載終了・C継続', () => {
+  it('設計書（docs/design.md）5.3の例: A更新・B掲載終了・C継続', () => {
     const plan = planImport(
       { manifest: manifest([area('chuo', true)]), rows: [row('A', 'chuo'), row('C', 'chuo', '980')] },
       [existing('A', 'chuo'), existing('B', 'chuo'), existing('C', 'chuo')]

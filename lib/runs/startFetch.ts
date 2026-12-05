@@ -25,7 +25,7 @@ export type StartFetchResult = { ok: true; runId: string } | { ok: false; error:
 
 // 取得は数十分かかるため、UI のサーバーから切り離した別プロセスで動かす
 // （ブラウザを閉じたり再読み込みしたりしても止まらない）。
-export function startFetch(site: Site = 'suumo'): StartFetchResult {
+export function startFetch(site: Site): StartFetchResult {
   const config = SITE_CONFIGS[site];
   const availability = getFetchAvailability(site);
   if (!availability.enabled) return { ok: false, error: availability.reason };
@@ -64,7 +64,7 @@ export type RequestCancelResult = { ok: true } | { ok: false; error: string };
 
 // Windows ではシグナルでの安全な停止ができないため、cancel ファイルで伝える。
 // 取得側はページごとに確認し、取れた分を書き出してから止まる。
-export function requestCancel(site: Site = 'suumo'): RequestCancelResult {
+export function requestCancel(site: Site): RequestCancelResult {
   const { dataDir } = SITE_CONFIGS[site];
   const active = getActiveLock(dataDir);
   if (!active) return { ok: false, error: '実行中の取得はありません' };

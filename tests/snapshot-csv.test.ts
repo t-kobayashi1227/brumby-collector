@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { rowsToCsv } from '../lib/suumo/csv';
-import { csvToRows, SNAPSHOT_CSV_COLUMNS, type CsvRow } from '../lib/suumo/snapshotCsv';
+import { rowsToCsv } from '../lib/collector/csv';
+import { csvToRows, SNAPSHOT_CSV_COLUMNS, type CsvRow } from '../lib/collector/snapshotCsv';
 
 function makeCsvRow(overrides: Partial<CsvRow> = {}): CsvRow {
   return {

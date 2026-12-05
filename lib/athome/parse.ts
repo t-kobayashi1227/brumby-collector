@@ -1,5 +1,5 @@
 import * as cheerio from 'cheerio';
-import type { ParsedPage, RawListingItem } from '../suumo/parse';
+import type { ParsedPage, RawListingItem } from '../collector/types';
 
 const NO_RESULTS_TEXT = '該当する物件は0件';
 const LISTING_ID_PATTERN = /^\/kodate\/(\d+)\//;

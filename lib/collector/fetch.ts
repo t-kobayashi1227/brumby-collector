@@ -1,3 +1,5 @@
+// 取得の通信処理（SUUMO・アットホーム共通）。
+// 1リクエストごとに3秒以上あけ、403/429 や画像認証の画面を検知したらブロックとして止める（回避はしない）。
 const MIN_INTERVAL_MS = 3000;
 const MAX_RETRIES = 2;
 const BLOCK_STATUS_CODES = new Set([403, 429]);
@@ -31,19 +33,6 @@ function looksLikeCaptcha(html: string): boolean {
   const lower = html.toLowerCase();
   return CAPTCHA_MARKERS.some((marker) => lower.includes(marker.toLowerCase()));
 }
-
-export const DEFAULT_USER_AGENT = 'brumby-collector/0.1';
-
-// FETCH_UA is optional: when unset, falls back to DEFAULT_USER_AGENT so the
-// scraper runs without requiring any contact info to be configured.
-export function getUserAgent(): string {
-  const ua = process.env.FETCH_UA;
-  if (!ua || ua.trim().length === 0) return DEFAULT_USER_AGENT;
-  return ua.trim();
-}
-
-export const FETCH_UA_EXAMPLE =
-  'FETCH_UA="brumby-collector/0.1 (+contact: your-name <you@example.com>)"';
 
 interface RawFetchResult {
   status: number;
@@ -121,6 +110,7 @@ interface RobotsRuleSet {
   allow: RobotsRule[];
 }
 
+// robots.txt のパス指定を正規表現にする（* は任意の文字列、末尾の $ は終端）。
 function patternToRegex(pattern: string): RegExp {
   const endsWithDollar = pattern.endsWith('$');
   const body = endsWithDollar ? pattern.slice(0, -1) : pattern;
@@ -134,6 +124,7 @@ interface RobotsGroup {
   allow: string[];
 }
 
+// User-agent: * のグループの Allow / Disallow だけを読む（このツールは特定のボット名を名乗らないため）。
 function parseRobotsTxt(text: string): RobotsRuleSet {
   const lines = text.split(/\r?\n/);
   const groups: RobotsGroup[] = [];
@@ -179,6 +170,7 @@ function parseRobotsTxt(text: string): RobotsRuleSet {
   return { disallow, allow };
 }
 
+// 一致した規則のうち最も長いものを優先する（同じ長さなら Allow を優先）。Google などと同じ解釈。
 function isPathAllowed(path: string, rules: RobotsRuleSet): boolean {
   let bestDisallow = -1;
   for (const rule of rules.disallow) {
@@ -201,29 +193,18 @@ export type RobotsCheckResult =
   | { allowed: true }
   | { allowed: false; reason: 'unreachable' | 'disallowed'; detail: string };
 
+// 取得を始める前に、対象のすべての一覧パスが robots.txt で禁止されていないかを確かめる。
+// robots.txt を読めない場合も、ルールを確認できないため取得しない側に倒す。
 export async function checkRobotsAllowed(
   baseUrl: string,
   paths: string[],
   userAgent: string
 ): Promise<RobotsCheckResult> {
   const robotsUrl = new URL('/robots.txt', baseUrl).toString();
-  let result: FetchResult;
-  try {
-    result = await getWithRetry(robotsUrl, userAgent);
-  } catch (err) {
-    return {
-      allowed: false,
-      reason: 'unreachable',
-      detail: err instanceof Error ? err.message : String(err),
-    };
-  }
-
+  // getWithRetry は例外を投げず、失敗は status で返す。
+  const result = await getWithRetry(robotsUrl, userAgent);
   if (result.status !== 'ok') {
-    return {
-      allowed: false,
-      reason: 'unreachable',
-      detail: result.status === 'blocked' ? result.reason : result.reason,
-    };
+    return { allowed: false, reason: 'unreachable', detail: result.reason };
   }
 
   const rules = parseRobotsTxt(result.html);

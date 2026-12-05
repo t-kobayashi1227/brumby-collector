@@ -2,12 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { AreaConfig } from '../lib/suumo/areas';
-import type { AreaRunSummary } from '../lib/suumo/collect';
-import type { RawListingItem } from '../lib/suumo/parse';
-import { runCollection, type RunCollectionDeps } from '../lib/suumo/runCollection';
-import { toCsvRow } from '../lib/suumo/toCsvRow';
-import { csvToRows } from '../lib/suumo/snapshotCsv';
+import type { AreaConfig } from '../lib/collector/types';
+import type { AreaRunSummary } from '../lib/collector/collect';
+import type { RawListingItem } from '../lib/collector/types';
+import { runCollection, type RunCollectionDeps } from '../lib/collector/runCollection';
+import { toCsvRow } from '../lib/collector/toCsvRow';
+import { csvToRows } from '../lib/collector/snapshotCsv';
 import { CANCEL_FILE, CSV_FILE, readManifest } from '../lib/runs/manifest';
 
 const CHUO: AreaConfig = {
@@ -68,6 +68,7 @@ function setup(collect: RunCollectionDeps['collectArea'], robotsAllowed = true) 
     areas: [CHUO, KITA],
     maxPages: 100,
     startedAt: new Date('2026-12-05T05:30:12Z'),
+    site: 'suumo' as const,
   };
   return { deps, opts };
 }

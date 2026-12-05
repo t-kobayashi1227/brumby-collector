@@ -1,5 +1,5 @@
 import { parseCsv } from './csv';
-import type { Row } from './parse';
+import type { Row } from './row';
 
 // 取り込み用 CSV の1行。解析結果の Row に、どの回・どのエリアで見つかったかと、
 // 取得時に計算したジオコーディング結果を加えたもの。値はすべて CSV 上の文字列（欠損は空文字）。

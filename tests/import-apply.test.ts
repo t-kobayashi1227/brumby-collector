@@ -80,7 +80,7 @@ describe('fetchExistingListings', () => {
       from: vi.fn(() => ({ select: vi.fn(() => ({ order: vi.fn(() => ({ range })) })) })),
     } as unknown as SupabaseClient;
 
-    const result = await fetchExistingListings(client, 2);
+    const result = await fetchExistingListings(client, 'suumo_listings', 2);
     expect(result).toEqual(all);
     expect(range.mock.calls).toEqual([
       [0, 1],
@@ -97,7 +97,7 @@ describe('fetchExistingListings', () => {
       from: vi.fn(() => ({ select: vi.fn(() => ({ order: vi.fn(() => ({ range })) })) })),
     } as unknown as SupabaseClient;
 
-    expect(await fetchExistingListings(client, 2)).toEqual(all);
+    expect(await fetchExistingListings(client, 'suumo_listings', 2)).toEqual(all);
   });
 
   it('エラーなら例外にする', async () => {
@@ -105,6 +105,6 @@ describe('fetchExistingListings', () => {
     const client = {
       from: vi.fn(() => ({ select: vi.fn(() => ({ order: vi.fn(() => ({ range })) })) })),
     } as unknown as SupabaseClient;
-    await expect(fetchExistingListings(client, 2)).rejects.toThrow('denied');
+    await expect(fetchExistingListings(client, 'suumo_listings', 2)).rejects.toThrow('denied');
   });
 });

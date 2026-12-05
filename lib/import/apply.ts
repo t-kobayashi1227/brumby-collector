@@ -67,8 +67,8 @@ export function buildPayload(run: LoadedRun, plan: ImportPlan, expectedLatestRun
 // Supabase（PostgREST）は1回の取得件数に上限（既定1000件）があるため、ページを分けて全件読む。
 export async function fetchExistingListings(
   client: SupabaseClient,
-  pageSize = 1000,
-  table = SITE_CONFIGS.suumo.listingsTable
+  table: string,
+  pageSize = 1000
 ): Promise<ExistingListing[]> {
   const result: ExistingListing[] = [];
   for (let from = 0; ; ) {
@@ -91,7 +91,7 @@ export async function fetchExistingListings(
 export async function fetchImportState(
   client: SupabaseClient,
   runId: string,
-  site: Site = 'suumo'
+  site: Site
 ): Promise<{ latest: ImportedRunRef | null; alreadyImported: boolean }> {
   const latestRes = await client
     .from('scrape_runs')
@@ -122,7 +122,7 @@ export interface ImportResult {
 export async function importRun(
   client: SupabaseClient,
   runDir: string,
-  site: Site = 'suumo'
+  site: Site
 ): Promise<{ ok: true; result: ImportResult } | { ok: false; error: string }> {
   const config = SITE_CONFIGS[site];
   const loaded = loadRun(runDir, site);
@@ -134,7 +134,7 @@ export async function importRun(
     const check = checkImportable(run.manifest, state);
     if (!check.ok) return check;
 
-    const existing = await fetchExistingListings(client, undefined, config.listingsTable);
+    const existing = await fetchExistingListings(client, config.listingsTable);
     const plan = planImport(run, existing);
     const payload = buildPayload(run, plan, state.latest?.run_id ?? null);
 

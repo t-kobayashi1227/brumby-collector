@@ -7,12 +7,13 @@ afterEach(() => {
 });
 
 describe('parseSiteParam', () => {
-  it('省略時は SUUMO（従来の呼び出しのまま動く）', () => {
-    expect(parseSiteParam(null)).toBe('suumo');
-    expect(parseSiteParam('')).toBe('suumo');
+  it('省略時は null（サイトを暗黙に決めない）', () => {
+    expect(parseSiteParam(null)).toBeNull();
+    expect(parseSiteParam('')).toBeNull();
   });
 
   it('対応しているサイトはそのまま、それ以外は null', () => {
+    expect(parseSiteParam('suumo')).toBe('suumo');
     expect(parseSiteParam('athome')).toBe('athome');
     expect(parseSiteParam('homes')).toBeNull();
   });

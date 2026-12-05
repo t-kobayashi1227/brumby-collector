@@ -2,8 +2,29 @@ import { describe, expect, it, afterEach } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { escapeCsvField, parseCsv, rowsToCsv, writeCsvFile } from '../lib/suumo/csv';
-import { CSV_COLUMNS, type Row } from '../lib/suumo/parse';
+import { escapeCsvField, parseCsv, rowsToCsv, writeCsvFile } from '../lib/collector/csv';
+import type { Row } from '../lib/collector/row';
+
+// rowsToCsv は列の並びを呼び出し側から受け取る。テストでは Row の列を任意の順に並べたものを使う。
+const CSV_COLUMNS: (keyof Row)[] = [
+  'fetched_on',
+  'listing_id',
+  'listing_url',
+  'city',
+  'ward',
+  'town',
+  'address_raw',
+  'price_man',
+  'land_area_m2',
+  'building_area_m2',
+  'layout',
+  'built_ym',
+  'station_raw',
+  'layout_rooms',
+  'layout_type',
+  'layout_storage',
+  'walk_minutes',
+];
 
 function makeRow(overrides: Partial<Row> = {}): Row {
   return {
@@ -64,7 +85,7 @@ describe('rowsToCsv', () => {
   it('欠損値は0に変換せず空文字のまま出力する', () => {
     const csv = rowsToCsv([makeRow({ building_area_m2: '', built_ym: '' })], CSV_COLUMNS);
     const fields = csv.split('\r\n')[1].split(',');
-    // building_area_m2 is the 10th column (index 9), built_ym is the last (index 11)
+    // building_area_m2 は10列目（index 9）、built_ym は12列目（index 11）
     expect(fields[9]).toBe('');
     expect(fields[11]).toBe('');
   });

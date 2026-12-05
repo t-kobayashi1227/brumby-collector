@@ -2,7 +2,7 @@
 
 - 作成日: 2026-12-05
 - 対象バージョン: ver1.0.0（コミット 67a2eae）からの変更
-- ステータス: レビュー待ち
+- ステータス: 実装済み（アットホーム対応を含む。8章）
 
 ## 1. 背景と目的
 
@@ -49,17 +49,20 @@ ver1.0.0 は、SUUMO から新潟県の中古一戸建てを取得し、その�
 - **`run_id`**：取得を始めた日時（日本時間、`YYYYMMDD-HHmmss`、例 `20261205-143012`）。1日に複数回取得しても別の回として区別できる
 - `data/` は今どおり Git の管理対象外（`.gitignore` 済み）。CSV は消さずに残し、取り込みのやり直しや監査に使う
 
-### 3.1 モジュール構成（予定）
+### 3.1 モジュール構成
 
 | 場所 | 役割 |
 |---|---|
-| `lib/suumo/`（既存） | 取得・解析・エリア定義・CSV 書き出し |
-| `lib/geocode/`（既存） | 住所から町名・丁目・緯度経度を求める |
-| `lib/runs/`（新規） | `run_id` の生成、manifest の読み書き、`data/suumo/` 内の回の一覧、取得プロセスの起動・中止・ロック |
-| `lib/import/`（新規） | CSV と manifest の検証、取り込み計画の作成（純粋関数）、DB への反映 |
-| `scripts/fetch-niigata.ts`（変更） | DB への書き込みをやめ、CSV・manifest・ログを出力する |
-| `scripts/import-run.ts`（新規） | 指定した回を取り込むコマンド |
-| `app/`（変更） | 実行用 UI と、UI から呼ぶ API |
+| `lib/collector/` | 両サイト共通の取得処理（通信・robots.txt の確認、ページ送り、行の組み立て、CSV の読み書き、manifest の作成） |
+| `lib/suumo/` | SUUMO のエリア定義・一覧ページの URL・一覧ページの解析・User-Agent |
+| `lib/athome/` | アットホームのエリア定義・一覧ページの URL・一覧ページの解析・取得の有効化の判定（8章） |
+| `lib/geocode/` | 住所から町名・丁目・緯度経度を求める |
+| `lib/runs/` | `run_id` の生成、manifest の読み書き、`data/<site>/` 内の回の一覧、取得プロセスの起動・中止・ロック |
+| `lib/import/` | CSV と manifest の検証、取り込み計画の作成（純粋関数）、DB への反映 |
+| `lib/sites.ts` | サイトごとの保存先・取得スクリプト・取り込み先のテーブルと関数 |
+| `scripts/fetch-niigata.ts`・`scripts/fetch-athome.ts` | 取得して CSV・manifest・ログを出力する（DB には書き込まない） |
+| `scripts/import-run.ts` | 指定した回を取り込むコマンド |
+| `app/` | 実行用 UI と、UI から呼ぶ API |
 
 ## 4. ファイル形式
 

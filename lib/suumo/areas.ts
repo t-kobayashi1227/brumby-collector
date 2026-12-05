@@ -1,15 +1,8 @@
+import type { AreaConfig, AreaTarget } from '../collector/types';
+
 export const BASE_URL = 'https://suumo.jp';
 
-export interface AreaTarget {
-  city: string;
-  ward: string;
-}
-
-export interface AreaConfig {
-  key: string;
-  listPath: string;
-  targets: AreaTarget[];
-}
+// エリアキーは SUUMO の一覧 URL の sc_ コード（例: /chukoikkodate/niigata/sc_niigatashichuo/）。
 
 function singleCityArea(key: string, city: string): AreaConfig {
   return {
@@ -35,7 +28,7 @@ function gunArea(key: string, targets: AreaTarget[]): AreaConfig {
   };
 }
 
-// 新潟市8区。中央区(niigatashichuo)は元々の実装と同じキー・パス。
+// 新潟市8区。
 const NIIGATA_CITY_WARDS: AreaConfig[] = [
   wardArea('niigatashikita', '北区'),
   wardArea('niigatashihigashi', '東区'),
@@ -71,7 +64,7 @@ const OTHER_CITIES: AreaConfig[] = [
 ];
 
 // 区のない町村（郡部）。1ページに複数町村が載るケースがあるため targets は配列。
-// SUUMOの一覧ページ構成に基づく（2026-11実装時点でsuumo.jp上の該当sc_コードを確認済み）。
+// SUUMO の一覧ページの構成に基づく（各 sc_ コードは 2026-11 に suumo.jp 上で確認済み）。
 const GUN_AREAS: AreaConfig[] = [
   gunArea('kitakambaragun', [{ city: '聖籠町', ward: '' }]),
   gunArea('nishikambaragun', [{ city: '弥彦村', ward: '' }]),

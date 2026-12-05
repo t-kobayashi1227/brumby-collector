@@ -1,4 +1,4 @@
-import type { AreaConfig } from '../suumo/areas';
+import type { AreaConfig } from '../collector/types';
 
 export const ATHOME_BASE_URL = 'https://www.athome.co.jp';
 

@@ -1,6 +1,6 @@
-import { fetchPage, type FetchResult } from '../suumo/fetch';
-import { collectAreaPages, type AreaRunSummary } from '../suumo/collect';
-import type { AreaConfig } from '../suumo/areas';
+import { fetchPage, type FetchResult } from '../collector/fetch';
+import { collectAreaPages, type AreaRunSummary } from '../collector/collect';
+import type { AreaConfig } from '../collector/types';
 import { ATHOME_BASE_URL, athomePageUrl } from './areas';
 import { parseAthomeListingPage } from './parse';
 

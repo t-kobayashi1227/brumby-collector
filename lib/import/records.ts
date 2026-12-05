@@ -1,4 +1,4 @@
-import type { CsvRow } from '../suumo/snapshotCsv';
+import type { CsvRow } from '../collector/snapshotCsv';
 
 export interface SnapshotRecord {
   listing_id: string;

@@ -9,11 +9,11 @@ import {
   parseAreaM2,
   parseBuiltYm,
   parseLayout,
-  parseListingPage,
   parsePriceMan,
   parseWalkMinutes,
-  type RawListingItem,
-} from '../lib/suumo/parse';
+} from '../lib/collector/row';
+import type { RawListingItem } from '../lib/collector/types';
+import { parseListingPage } from '../lib/suumo/parse';
 
 const BASE_URL = 'https://suumo.jp';
 const LIST_PATH = '/chukoikkodate/niigata/sc_niigatashichuo/';

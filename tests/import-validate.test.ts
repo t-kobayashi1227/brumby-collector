@@ -2,8 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { writeCsvFile } from '../lib/suumo/csv';
-import { SNAPSHOT_CSV_COLUMNS, type CsvRow } from '../lib/suumo/snapshotCsv';
+import { writeCsvFile } from '../lib/collector/csv';
+import { SNAPSHOT_CSV_COLUMNS, type CsvRow } from '../lib/collector/snapshotCsv';
 import { CSV_FILE, writeManifest, type AreaResult, type Manifest } from '../lib/runs/manifest';
 import { checkImportable, loadRun } from '../lib/import/validate';
 
@@ -87,61 +87,61 @@ function writeRun(m: Manifest, rows: CsvRow[]) {
 describe('loadRun', () => {
   it('manifestとCSVを読み込む', () => {
     writeRun(manifest(), [csvRow()]);
-    const result = loadRun(dir);
+    const result = loadRun(dir, 'suumo');
     expect(result.ok).toBe(true);
     if (result.ok) expect(result.run.rows[0].listing_id).toBe('1001');
   });
 
   it('指定したサイトと違うサイトの回は読み込まない', () => {
     writeRun(manifest({ site: 'athome' }), [csvRow()]);
-    expect(loadRun(dir)).toEqual({ ok: false, error: 'suumo の取り込みに、athome の回は使えません' });
+    expect(loadRun(dir, 'suumo')).toEqual({ ok: false, error: 'suumo の取り込みに、athome の回は使えません' });
     expect(loadRun(dir, 'athome').ok).toBe(true);
   });
 
   it('取得中の回は読み込まない', () => {
     writeRun(manifest({ status: 'running' }), [csvRow()]);
-    expect(loadRun(dir)).toEqual({ ok: false, error: '取得中、または途中で異常終了した回です' });
+    expect(loadRun(dir, 'suumo')).toEqual({ ok: false, error: '取得中、または途中で異常終了した回です' });
   });
 
   it('行数がmanifestと合わなければエラー', () => {
     writeRun(manifest({ csv_rows: 2 }), [csvRow()]);
-    expect(loadRun(dir)).toEqual({ ok: false, error: 'CSVの行数（1）がmanifestの件数（2）と一致しません' });
+    expect(loadRun(dir, 'suumo')).toEqual({ ok: false, error: 'CSVの行数（1）がmanifestの件数（2）と一致しません' });
   });
 
   it('CSVのrun_idがmanifestと違えばエラー', () => {
     writeRun(manifest(), [csvRow({ run_id: '20261205-000000' })]);
-    expect(loadRun(dir).ok).toBe(false);
+    expect(loadRun(dir, 'suumo').ok).toBe(false);
   });
 
   it('同じlisting_idが2行あればエラー', () => {
     writeRun(manifest({ csv_rows: 2 }), [csvRow(), csvRow()]);
-    expect(loadRun(dir)).toEqual({ ok: false, error: '同じ物件IDが複数行あります: 1001' });
+    expect(loadRun(dir, 'suumo')).toEqual({ ok: false, error: '同じ物件IDが複数行あります: 1001' });
   });
 
   it('0件の回はエラー', () => {
     writeRun(manifest({ csv_rows: 0 }), []);
-    expect(loadRun(dir)).toEqual({ ok: false, error: '取り込む行がありません' });
+    expect(loadRun(dir, 'suumo')).toEqual({ ok: false, error: '取り込む行がありません' });
   });
 
   it('CSVが無ければエラー', () => {
     dir = mkdtempSync(join(tmpdir(), 'import-validate-test-'));
     writeManifest(dir, manifest());
-    expect(loadRun(dir).ok).toBe(false);
+    expect(loadRun(dir, 'suumo').ok).toBe(false);
   });
 
   it('CSVの数値項目が数値として読めなければエラー', () => {
     writeRun(manifest(), [csvRow({ price_man: 'abc' })]);
-    expect(loadRun(dir)).toEqual({ ok: false, error: '数値として読めない値があります（物件ID 1001, price_man: abc）' });
+    expect(loadRun(dir, 'suumo')).toEqual({ ok: false, error: '数値として読めない値があります（物件ID 1001, price_man: abc）' });
   });
 
   it('数値項目が空白だけならエラー', () => {
     writeRun(manifest(), [csvRow({ price_man: ' ' })]);
-    expect(loadRun(dir).ok).toBe(false);
+    expect(loadRun(dir, 'suumo').ok).toBe(false);
   });
 
   it('小数の項目が数値として読めなければエラー', () => {
     writeRun(manifest(), [csvRow({ lat: 'x' })]);
-    expect(loadRun(dir)).toEqual({ ok: false, error: '数値として読めない値があります（物件ID 1001, lat: x）' });
+    expect(loadRun(dir, 'suumo')).toEqual({ ok: false, error: '数値として読めない値があります（物件ID 1001, lat: x）' });
   });
 });
 

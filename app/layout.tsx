@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "brumby-collector",
-  description: "SUUMOの取得とSupabaseへの取り込み",
+  description: "不動産ポータルサイト（SUUMO・アットホーム）の掲載情報の取得とSupabaseへの取り込み",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

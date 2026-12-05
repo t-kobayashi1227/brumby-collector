@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { toHalfWidthDigits } from '../suumo/parse';
+import { toHalfWidthDigits } from '../collector/row';
 
 export interface TownPoint {
   city: string;
@@ -100,8 +100,8 @@ function cityWardKey(city: string, ward: string): string {
   return `${city}\u0000${ward}`;
 }
 
-// Picks the longest candidate that `remainder` starts with. Longest-match
-// avoids e.g. "古町通" matching ahead of the more specific "古町通十三番町".
+// remainder の先頭に一致する候補のうち、最も長いものを返す。
+// 最長一致にすることで、例えば「古町通」が、より詳しい「古町通十三番町」より先に一致してしまうのを防ぐ。
 function longestPrefixMatch(remainder: string, candidates: Iterable<string>): string | null {
   let best: string | null = null;
   for (const candidate of candidates) {
@@ -112,9 +112,8 @@ function longestPrefixMatch(remainder: string, candidates: Iterable<string>): st
   return best;
 }
 
-// Exact town-level points plus a city/ward-level centroid fallback, for
-// listings whose extracted town name doesn't match the reference data
-// (e.g. town name not resolvable from the address, or absent from source data).
+// 町名単位の代表点と、市・区単位の代表点（その市・区に属する町の代表点の平均）を持つ索引。
+// 町名が住所から取り出せない、または位置参照情報に無い物件は、市・区単位の代表点にフォールバックする。
 export class TownPointIndex {
   private readonly byTown = new Map<string, { lat: number; lng: number }>();
   private readonly byCityWard = new Map<string, { lat: number; lng: number }>();
@@ -157,10 +156,8 @@ export class TownPointIndex {
     return null;
   }
 
-  // Finds the known town name for this city/ward that `remainder` (the
-  // address text after the city+ward prefix) starts with, for addresses
-  // where a town name couldn't be cleanly parsed out on its own (see
-  // lib/suumo/parse.ts's extractTown()).
+  // remainder（住所のうち「市＋区」より後ろの部分）の先頭に一致する、この市・区の既知の町名を探す。
+  // 住所だけからは町名をきれいに切り出せない場合（lib/collector/row.ts の extractTown() が空を返す場合など）に使う。
   findTownPrefix(city: string, ward: string, remainder: string): GeocodeResult | null {
     const names = this.townNamesByCityWard.get(cityWardKey(city, ward));
     if (!names) return null;
@@ -180,10 +177,9 @@ interface ChomeMatch {
   label: string;
 }
 
-// Exact 丁目/番町-level points (one per 丁目/番町, no averaging) keyed by a
-// label using arabic numerals (e.g. "東大通1丁目", "古町通13番町") so it can be
-// matched directly against address text, which uses arabic/full-width digits
-// rather than the kanji numerals the source data uses.
+// 丁目・番町単位の代表点（丁目・番町ごとに1点、平均はとらない）の索引。
+// 位置参照情報は漢数字（東大通一丁目）だが、物件の住所は算用数字（全角を含む）で書かれるため、
+// 算用数字のラベル（例: "東大通1丁目", "古町通13番町"）をキーにして住所と直接突き合わせる。
 export class ChomePointIndex {
   private readonly labelsByCityWard = new Map<string, string[]>();
   private readonly byLabel = new Map<string, ChomeMatch>();

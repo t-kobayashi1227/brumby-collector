@@ -1,9 +1,9 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { AreaConfig } from './areas';
+import type { AreaConfig } from './types';
 import type { AreaRunSummary } from './collect';
 import type { RobotsCheckResult } from './fetch';
-import { buildRow, dedupeByListingId, type Row } from './parse';
+import { buildRow, dedupeByListingId, type Row } from './row';
 import { writeCsvFile } from './csv';
 import { SNAPSHOT_CSV_COLUMNS, type CsvRow } from './snapshotCsv';
 import { FULLY_COVERED_STOP_REASONS, NORMAL_STOP_REASONS, formatStopReason } from './stopReason';
@@ -25,7 +25,7 @@ export interface RunCollectionOptions {
   maxPages: number;
   startedAt: Date;
   // 行の組み立て（buildRow）と CSV の形式はサイト間で共通。manifest にどのサイトの回かを残す。
-  site?: Site;
+  site: Site;
 }
 
 // 通信・ジオコーディング・時刻は注入し、テストでは偽物に差し替える。
@@ -100,7 +100,7 @@ export async function runCollection(opts: RunCollectionOptions, deps: RunCollect
   mkdirSync(opts.runDir, { recursive: true });
   const manifest: Manifest = {
     schema_version: 1,
-    site: opts.site ?? 'suumo',
+    site: opts.site,
     run_id: opts.runId,
     fetched_on: jstDateString(opts.startedAt),
     started_at: jstIsoString(opts.startedAt),

@@ -5,8 +5,8 @@ import { ATHOME_AREAS, ATHOME_BASE_URL, athomePageUrl, findAthomeAreaByKey } fro
 import { parseAthomeListingPage } from '../lib/athome/parse';
 import { getAthomeFetchGate } from '../lib/athome/enabled';
 import { collectAthomeArea } from '../lib/athome/collect';
-import { buildRow } from '../lib/suumo/parse';
-import type { FetchResult } from '../lib/suumo/fetch';
+import { buildRow } from '../lib/collector/row';
+import type { FetchResult } from '../lib/collector/fetch';
 
 const FIXTURES_DIR = join(__dirname, 'fixtures', 'athome');
 

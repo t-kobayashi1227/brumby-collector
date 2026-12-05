@@ -7,7 +7,7 @@ export const SUUMO_DATA_DIR = join(process.cwd(), 'data', 'suumo');
 export const ATHOME_DATA_DIR = join(process.cwd(), 'data', 'athome');
 
 // run_id はURLからも渡されるため、形式を確かめてからパスに使う（../ などによるフォルダ外へのアクセスを防ぐ）。
-export function runDirOf(runId: string, dataDir: string = SUUMO_DATA_DIR): string {
+export function runDirOf(runId: string, dataDir: string): string {
   if (!RUN_ID_PATTERN.test(runId)) {
     throw new Error(`run_idの形式が不正です: ${runId}`);
   }

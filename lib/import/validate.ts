@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { csvToRows, type CsvRow } from '../suumo/snapshotCsv';
+import { csvToRows, type CsvRow } from '../collector/snapshotCsv';
 import { CSV_FILE, readManifest, type Manifest, type Site } from '../runs/manifest';
 import { FLOAT_COLUMNS, INT_COLUMNS, toNullableFloat, toNullableInt } from './records';
 
@@ -16,7 +16,7 @@ export interface ImportedRunRef {
 
 export type LoadRunResult = { ok: true; run: LoadedRun } | { ok: false; error: string };
 
-export function loadRun(runDir: string, site: Site = 'suumo'): LoadRunResult {
+export function loadRun(runDir: string, site: Site): LoadRunResult {
   const m = readManifest(runDir);
   if (!m.ok) return m;
   const manifest = m.manifest;

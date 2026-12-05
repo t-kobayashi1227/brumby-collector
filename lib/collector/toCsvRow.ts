@@ -1,11 +1,14 @@
 import { geocodeAddress, type GeocodeResult } from '../geocode/townPoints';
-import type { Row } from './parse';
+import type { Row } from './row';
 import type { CsvRow } from './snapshotCsv';
 
 export type GeocodeFn = (addressRaw: string | null, city: string, ward: string) => GeocodeResult | null;
 
 // 取得時点でジオコーディングまで済ませ、CSV だけで中身が完結するようにする。
-// town は、住所と位置参照情報の突き合わせで解決できればそれを優先する（ver1.0.0 の取り込み時と同じ方針）。
+// town は、ジオコーディング（住所と位置参照情報の町名・丁目の一覧との突き合わせ）で解決できればそちらを優先する。
+// extractTown() は「丁目」の表記がある住所しか町名を切り出せないが、ジオコーディングは番町表記や
+// 丁目を省略した住所（例:「姥ケ山５」）でも、位置参照情報に実在する町名として解決できるため。
+// 解決できなかった場合は extractTown() の結果（空のこともある）をそのまま使う。
 export function toCsvRow(
   row: Row,
   runId: string,

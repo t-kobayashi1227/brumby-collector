@@ -1,6 +1,7 @@
 # brumby-collector
 
-SUUMOから新潟県の中古一戸建て掲載情報を取得し、CSVに出力し、内容を確認してからSupabaseへ取り込むツールです。
+不動産ポータルサイト（SUUMO・アットホーム）から新潟県の中古一戸建て掲載情報を取得し、CSVに出力し、内容を確認してからSupabaseへ取り込むツールです。
+アットホームの取得は既定では無効です（後述の「アットホームの取得」を参照）。
 （実装の経緯・方針は社内メモ「brumby-collector 経緯と実装方針」を参照）
 
 ## セットアップ
@@ -78,7 +79,7 @@ npx tsx scripts/fetch-athome.ts niigata_chuo
 - 掲載終了は、最後のページまで取り切れたエリアで、今回の取得に含まれなかった物件だけに付けます
 - 1回の取り込みは、全部成功するか全部取り消されるかのどちらかです
 
-詳しくは `docs/superpowers/specs/2026-12-05-suumo-csv-import-ui-design.md` を参照してください。
+詳しくは設計書 `docs/design.md` を参照してください。
 テーブルと列の解説、読み方の例は `docs/database.md` にまとめています。
 
 ## 位置参照情報（町丁目の緯度経度）の取得方法
@@ -97,9 +98,18 @@ npx tsx scripts/build-town-points.ts <解凍したCSVのパス>
 成功すると以下の2つのファイルが生成され、Gitで管理されます。
 
 - `lib/geocode/data/niigata-town-points.csv`（city,ward,town,lat,lng）：町名単位の代表点（丁目・番町ごとの平均）
-- `lib/geocode/data/niigata-chome-points.csv`（city,ward,label,lat,lng）：丁目・番町ごとの正確な代表点（例: `東大通1丁目`, `古町通13番町`）
+- `lib/geocode/data/niigata-chome-points.csv`（city,ward,label,town,lat,lng）：丁目・番町ごとの正確な代表点（例: `東大通1丁目`, `古町通13番町`）
 
 取得した物件の住所（`address_raw`）を、まず丁目・番町単位（`chome`）、次に町名単位（`town`）で突き合わせ、どちらにも一致しなければ区・市単位（`ward`/`city`）の代表点にフォールバックします。`geo_precision` 列でどの精度で求めたかが分かります。
+
+## ソースの構成
+
+- `lib/collector/`：両サイト共通の取得処理（通信・robots.txtの確認、ページ送り、行の組み立て、CSV、ジオコーディング結果の付与、manifestの作成）
+- `lib/suumo/`・`lib/athome/`：サイトごとの部分（エリアの一覧、一覧ページのURL、一覧ページの解析）
+- `lib/import/`：取り込みの検証・計画・反映
+- `lib/runs/`：取得結果（`data/<site>/<run_id>/`）の管理、ロック、画面からの取得の起動
+- `lib/geocode/`：住所から緯度経度を求める（位置参照情報）
+- `scripts/`：取得（`fetch-niigata.ts`・`fetch-athome.ts`）、取り込み（`import-run.ts`）、位置参照情報の変換（`build-town-points.ts`）
 
 ## テスト
 

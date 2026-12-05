@@ -1,9 +1,9 @@
 import { appendFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { checkRobotsAllowed } from '../lib/suumo/fetch';
-import type { AreaConfig } from '../lib/suumo/areas';
-import { toCsvRow } from '../lib/suumo/toCsvRow';
-import { runCollection } from '../lib/suumo/runCollection';
+import { checkRobotsAllowed } from '../lib/collector/fetch';
+import { runCollection } from '../lib/collector/runCollection';
+import { toCsvRow } from '../lib/collector/toCsvRow';
+import type { AreaConfig } from '../lib/collector/types';
 import { ATHOME_AREAS, ATHOME_BASE_URL, findAthomeAreaByKey } from '../lib/athome/areas';
 import { collectAthomeArea } from '../lib/athome/collect';
 import { getAthomeFetchGate } from '../lib/athome/enabled';

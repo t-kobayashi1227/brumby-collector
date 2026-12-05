@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CsvRow } from '../lib/suumo/snapshotCsv';
+import type { CsvRow } from '../lib/collector/snapshotCsv';
 import { toListingUpsert, toNullableFloat, toNullableInt, toSnapshotRecord } from '../lib/import/records';
 
 function csvRow(overrides: Partial<CsvRow> = {}): CsvRow {

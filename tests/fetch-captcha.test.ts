@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchPage } from '../lib/suumo/fetch';
+import { fetchPage } from '../lib/collector/fetch';
 
 afterEach(() => {
   vi.unstubAllGlobals();

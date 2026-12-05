@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Row } from '../lib/suumo/parse';
-import { toCsvRow } from '../lib/suumo/toCsvRow';
+import type { Row } from '../lib/collector/row';
+import { toCsvRow } from '../lib/collector/toCsvRow';
 
 function baseRow(overrides: Partial<Row> = {}): Row {
   return {
