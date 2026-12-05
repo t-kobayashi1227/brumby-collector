@@ -1,26 +1,14 @@
 import { fetchPage } from './fetch';
 import { parseListingPage, type RawListingItem } from './parse';
 import { BASE_URL, type AreaConfig } from './areas';
+import type { StopReason } from './stopReason';
 
-export type StopReason =
-  | 'max_pages_reached'
-  | 'last_page_reached'
-  | 'no_results'
-  | 'blocked'
-  | 'fetch_error'
-  | 'parse_unrecognized';
-
-export const NORMAL_STOP_REASONS: StopReason[] = [
-  'max_pages_reached',
-  'last_page_reached',
-  'no_results',
-];
-
-// 'max_pages_reached' はまだ次ページが残っている状態での打ち切りなので、エリアを
-// 完全に取り切れたとは言えない（CSV出力としては正常扱いでよいが、is_activeの
-// 更新にはこれだけでは不十分 — 取れなかった後半ページの物件を誤って掲載終了
-// 扱いにしてしまう）。
-export const FULLY_COVERED_STOP_REASONS: StopReason[] = ['last_page_reached', 'no_results'];
+export {
+  FULLY_COVERED_STOP_REASONS,
+  NORMAL_STOP_REASONS,
+  formatStopReason,
+  type StopReason,
+} from './stopReason';
 
 export interface AreaRunSummary {
   area: AreaConfig;
@@ -39,7 +27,8 @@ function pageUrl(listPath: string, page: number): string {
 export async function collectArea(
   area: AreaConfig,
   userAgent: string,
-  maxPages: number
+  maxPages: number,
+  shouldCancel: () => boolean = () => false
 ): Promise<AreaRunSummary> {
   const rawItems: RawListingItem[] = [];
   let sawNoResults = false;
@@ -48,6 +37,11 @@ export async function collectArea(
   let stopDetail: string | undefined;
 
   for (let page = 1; page <= maxPages; page += 1) {
+    // UI からの中止はページ単位で確認する（1エリアが数分かかるため、エリア単位では遅い）。
+    if (shouldCancel()) {
+      stopReason = 'cancelled';
+      break;
+    }
     const url = pageUrl(area.listPath, page);
     const result = await fetchPage(url, userAgent);
 
