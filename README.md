@@ -15,7 +15,7 @@ cp .env.example .env.local
 - `FETCH_UA`（任意）：SUUMOへのアクセス時に送るUser-Agent。未設定なら既定値（`brumby-collector/0.1`）を使う。
   連絡先を含めると、サイト運営側が異常なアクセスに気づいた際にブロックの前に連絡してもらえる可能性がある、という程度のマナー的な項目であり必須ではない。
 - `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY`（任意）：Supabaseプロジェクトの接続情報
-  （`supabase/migrations/0001`〜`0003` のマイグレーションを適用済みのプロジェクト）。
+  （`supabase/migrations/0001`〜`0004` のマイグレーションを適用済みのプロジェクト）。
   未設定の場合も取得（CSV出力）はできますが、Supabaseへの取り込みはできません。
 
 ## 使い方（UI）
