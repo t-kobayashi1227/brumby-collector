@@ -3,32 +3,35 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev -H 127.0.0.1",
     "build": "next build",
-    "start": "next start",
+    "start": "next start -H 127.0.0.1",
     "lint": "eslint",
+    "fetch": "tsx scripts/fetch-niigata.ts all",
     "fetch:chuo": "tsx scripts/fetch-niigata.ts niigatashichuo",
-    "fetch:all": "tsx scripts/fetch-niigata.ts all",
+    "fetch:athome": "tsx scripts/fetch-athome.ts all",
+    "import": "tsx scripts/import-run.ts",
     "build:town-points": "tsx scripts/build-town-points.ts",
     "test": "vitest run"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",
+    "cheerio": "^1.2.0",
+    "domhandler": "^5.0.3",
     "next": "16.4.6",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "tsx": "^4.23.15"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "cheerio": "^1.2.0",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "iconv-lite": "^0.7.3",
     "tailwindcss": "4.3.3",
-    "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^3.2.7"
   }

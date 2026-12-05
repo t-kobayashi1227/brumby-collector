@@ -9,11 +9,11 @@ import {
   parseAreaM2,
   parseBuiltYm,
   parseLayout,
-  parseListingPage,
   parsePriceMan,
   parseWalkMinutes,
-  type RawListingItem,
-} from '../lib/suumo/parse';
+} from '../lib/collector/row';
+import type { RawListingItem } from '../lib/collector/types';
+import { parseListingPage } from '../lib/suumo/parse';
 
 const BASE_URL = 'https://suumo.jp';
 const LIST_PATH = '/chukoikkodate/niigata/sc_niigatashichuo/';
@@ -162,6 +162,12 @@ describe('parseLayout', () => {
   it('納戸（S）は部屋数に含めず納戸数として分ける', () => {
     expect(parseLayout('4LDK+S（納戸）')).toEqual({ rooms: 4, type: 'LDK', storage: 1 });
     expect(parseLayout('4LDK+2S（納戸）')).toEqual({ rooms: 4, type: 'LDK', storage: 2 });
+  });
+
+  it('部屋数の直後に S を書く表記（アットホーム）も納戸として分ける', () => {
+    expect(parseLayout('５ＳＬＤＫ')).toEqual({ rooms: 5, type: 'LDK', storage: 1 });
+    expect(parseLayout('２ＳＤＫ')).toEqual({ rooms: 2, type: 'DK', storage: 1 });
+    expect(parseLayout('８ＳＫ')).toEqual({ rooms: 8, type: 'K', storage: 1 });
   });
 
   it('二世帯向けの LLDDKK などはタイプをそのまま保持する', () => {
@@ -326,6 +332,7 @@ describe('buildRow', () => {
         layout_type: 'LDK',
         layout_storage: '0',
         walk_minutes: '3',
+        image_url: '',
       });
     }
   });
@@ -440,5 +447,56 @@ describe('dedupeByListingId', () => {
     expect(result.duplicateCount).toBe(1);
     expect(result.items).toHaveLength(2);
     expect(result.items[0].priceText).toBe('2,480万円');
+  });
+});
+
+describe('メイン画像のURL', () => {
+  it('物件写真の1枚目（遅延読み込みの rel）をメイン画像として取り出す', () => {
+    const page = parseListingPage(loadFixture('listing-with-images.html'), BASE_URL, LIST_PATH);
+    const item = page.items.find((i) => i.listingId === '2001');
+    expect(item?.imageUrl).toBe(
+      'https://img01.suumo.com/jj/resizeImage?src=gazo%2Fbukken%2F040%2FN010000%2Fimg%2F001%2F2001%2F2001_0029.jpg&w=192&h=144'
+    );
+  });
+
+  it('物件写真がない掲載は、動画アイコンや担当者の写真を拾わず null にする', () => {
+    const page = parseListingPage(loadFixture('listing-with-images.html'), BASE_URL, LIST_PATH);
+    expect(page.items.find((i) => i.listingId === '2002')?.imageUrl).toBeNull();
+  });
+
+  it('写真のない掲載に出るダミー画像（gazo/bukken/system）は null にする', () => {
+    const page = parseListingPage(loadFixture('listing-with-images.html'), BASE_URL, LIST_PATH);
+    expect(page.items.find((i) => i.listingId === '2004')?.imageUrl).toBeNull();
+  });
+
+  it('遅延読み込みでない画像は src から取り出す', () => {
+    const page = parseListingPage(loadFixture('listing-with-images.html'), BASE_URL, LIST_PATH);
+    expect(page.items.find((i) => i.listingId === '2003')?.imageUrl).toBe(
+      'https://img01.suumo.com/jj/resizeImage?src=gazo%2Fbukken%2F040%2FN010000%2Fimg%2F003%2F2003%2F2003_0001.jpg&w=192&h=144'
+    );
+  });
+
+  it('画像のない既存フィクスチャでは null になる', () => {
+    const page = parseListingPage(loadFixture('listing-normal.html'), BASE_URL, LIST_PATH);
+    expect(page.items.every((i) => i.imageUrl === null)).toBe(true);
+  });
+
+  it('buildRow は image_url に入れ、なければ空文字にする', () => {
+    const ctx = { fetchedOn: '2026-12-05', targets: [{ city: '新潟市', ward: '中央区' }] };
+    const base: RawListingItem = {
+      listingId: '3001',
+      listingUrl: 'https://suumo.jp/chukoikkodate/niigata/sc_niigatashichuo/nc_3001/',
+      addressRaw: '新潟市中央区東大通1丁目1-1',
+      priceText: '2,480万円',
+      landAreaText: null,
+      buildingAreaText: null,
+      layoutText: null,
+      builtText: null,
+      stationText: null,
+    };
+    const withImage = buildRow({ ...base, imageUrl: 'https://img01.suumo.com/x.jpg' }, ctx);
+    const without = buildRow(base, ctx);
+    expect(withImage.status === 'ok' && withImage.row.image_url).toBe('https://img01.suumo.com/x.jpg');
+    expect(without.status === 'ok' && without.row.image_url).toBe('');
   });
 });
