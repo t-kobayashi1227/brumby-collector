@@ -34,16 +34,17 @@ export type ListingUpsert = Omit<SnapshotRecord, 'observed_on'> & {
 export const INT_COLUMNS = ['price_man', 'layout_rooms', 'layout_storage', 'walk_minutes'] as const;
 export const FLOAT_COLUMNS = ['land_area_m2', 'building_area_m2', 'lat', 'lng'] as const;
 
+// Number() は ' ' を 0、'0x10' を 16、'1e3' を 1000 にしてしまうため、書式を先に確かめる。
 export function toNullableInt(value: string): number | null {
   if (value === '') return null;
-  const n = Number(value);
-  return Number.isInteger(n) ? n : null;
+  if (!/^-?\d+$/.test(value)) return null;
+  return Number(value);
 }
 
 export function toNullableFloat(value: string): number | null {
   if (value === '') return null;
-  const n = Number(value);
-  return Number.isFinite(n) ? n : null;
+  if (!/^-?\d+(\.\d+)?$/.test(value)) return null;
+  return Number(value);
 }
 
 function toNullableText(value: string): string | null {

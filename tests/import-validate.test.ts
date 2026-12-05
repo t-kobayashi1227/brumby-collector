@@ -126,6 +126,16 @@ describe('loadRun', () => {
     writeRun(manifest(), [csvRow({ price_man: 'abc' })]);
     expect(loadRun(dir)).toEqual({ ok: false, error: '数値として読めない値があります（物件ID 1001, price_man: abc）' });
   });
+
+  it('数値項目が空白だけならエラー', () => {
+    writeRun(manifest(), [csvRow({ price_man: ' ' })]);
+    expect(loadRun(dir).ok).toBe(false);
+  });
+
+  it('小数の項目が数値として読めなければエラー', () => {
+    writeRun(manifest(), [csvRow({ lat: 'x' })]);
+    expect(loadRun(dir)).toEqual({ ok: false, error: '数値として読めない値があります（物件ID 1001, lat: x）' });
+  });
 });
 
 describe('checkImportable', () => {
