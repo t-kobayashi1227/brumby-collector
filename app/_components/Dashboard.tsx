@@ -31,7 +31,7 @@ async function postJson<T>(url: string): Promise<T> {
   return body;
 }
 
-// 描画中に Date.now() を呼ぶと描画が純粋でなくなる（react-hooks の lint 対象）ため、現在時刻は state で渡す。
+// 描画中に Date.now() を呼ぶと描画が純粋でなくなる（react-hooks の lint 対象）ため、現在時刻は state で渡す（初期値は 0。事前レンダリング時に Date.now() を呼ばないため、実際の値は取得状況の読み込み時に入る）。
 function elapsed(startedAt: string, now: number): string {
   const sec = Math.max(0, Math.floor((now - Date.parse(startedAt)) / 1000));
   return `${Math.floor(sec / 60)}分${String(sec % 60).padStart(2, '0')}秒`;
@@ -47,7 +47,7 @@ export function Dashboard() {
   const [message, setMessage] = useState<Message>(null);
   const [busy, setBusy] = useState(false);
   const [openRunId, setOpenRunId] = useState<string | null>(null);
-  const [now, setNow] = useState<number>(() => Date.now());
+  const [now, setNow] = useState<number>(0);
   const wasActive = useRef(false);
 
   const loadFetchStatus = useCallback(async () => {
