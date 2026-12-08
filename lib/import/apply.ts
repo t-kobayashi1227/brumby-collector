@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { findDroppedAreas } from '../runs/dropCheck';
 import type { Manifest, Site } from '../runs/manifest';
 import { SITE_CONFIGS } from '../sites';
 import { checkImportable, loadRun, type ImportedRunRef, type LoadedRun } from './validate';
@@ -113,6 +114,32 @@ export async function fetchImportState(
   return { latest, alreadyImported: (existsRes.data ?? []).length > 0 };
 }
 
+// 前回取り込んだ回の、エリアごとの件数（件数の大幅減の確認に使う）。
+export async function fetchLastImportedAreaRows(
+  client: SupabaseClient,
+  site: Site,
+  latestRunId: string
+): Promise<Record<string, number>> {
+  const res = await client
+    .from('scrape_run_areas')
+    .select('area_key, row_count')
+    .eq('site', site)
+    .eq('run_id', latestRunId);
+  if (res.error) throw new Error(`前回の取り込み件数の取得に失敗しました: ${res.error.message}`);
+  return Object.fromEntries(
+    ((res.data ?? []) as { area_key: string; row_count: number }[]).map((a) => [a.area_key, a.row_count])
+  );
+}
+
+export function droppedAreasWarning(dropped: string[]): string {
+  return `前回の取り込みより件数が大きく減ったエリアがあります（${dropped.join(', ')}）。取り込む前に詳細を確認してください`;
+}
+
+export interface ImportOptions {
+  // 件数が大きく減ったエリアがあっても取り込む（UI の確認ダイアログや CLI の --force で確認済みのとき）。
+  allowDrop?: boolean;
+}
+
 export interface ImportResult {
   run_id: string;
   counts: ImportCounts;
@@ -122,8 +149,9 @@ export interface ImportResult {
 export async function importRun(
   client: SupabaseClient,
   runDir: string,
-  site: Site
-): Promise<{ ok: true; result: ImportResult } | { ok: false; error: string }> {
+  site: Site,
+  options: ImportOptions = {}
+): Promise<{ ok: true; result: ImportResult } | { ok: false; error: string; droppedAreas?: string[] }> {
   const config = SITE_CONFIGS[site];
   const loaded = loadRun(runDir, site);
   if (!loaded.ok) return loaded;
@@ -134,6 +162,23 @@ export async function importRun(
     const check = checkImportable(run.manifest, state);
     if (!check.ok) return check;
 
+    // 解析の不具合で件数が激減した回を取り込むと、大量の物件が誤って掲載終了になるため、確認なしでは止める。
+    const warnings = [...check.warnings];
+    if (state.latest) {
+      const previous = await fetchLastImportedAreaRows(client, site, state.latest.run_id);
+      const dropped = findDroppedAreas(run.manifest, previous);
+      if (dropped.length > 0) {
+        if (!options.allowDrop) {
+          return {
+            ok: false,
+            error: `前回の取り込みより件数が大きく減ったエリアがあります（${dropped.join(', ')}）。内容を確認のうえ、取り込む場合は確認付きで実行してください`,
+            droppedAreas: dropped,
+          };
+        }
+        warnings.push(droppedAreasWarning(dropped));
+      }
+    }
+
     const existing = await fetchExistingListings(client, config.listingsTable);
     const plan = planImport(run, existing);
     const payload = buildPayload(run, plan, state.latest?.run_id ?? null);
@@ -142,7 +187,7 @@ export async function importRun(
     const { error } = await client.rpc(config.importFunction, { payload });
     if (error) return { ok: false, error: `取り込みに失敗しました（何も反映されていません）: ${error.message}` };
 
-    return { ok: true, result: { run_id: run.manifest.run_id, counts: plan.counts, warnings: check.warnings } };
+    return { ok: true, result: { run_id: run.manifest.run_id, counts: plan.counts, warnings } };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }

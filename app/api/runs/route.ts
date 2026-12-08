@@ -1,5 +1,6 @@
 import { connection, type NextRequest } from 'next/server';
 import { createServiceClient } from '@/lib/db/supabaseClient';
+import { droppedAreasWarning, fetchLastImportedAreaRows } from '@/lib/import/apply';
 import { checkImportable, type ImportedRunRef } from '@/lib/import/validate';
 import { findDroppedAreas } from '@/lib/runs/dropCheck';
 import { getActiveLock } from '@/lib/runs/lock';
@@ -30,16 +31,10 @@ export async function GET(req: NextRequest) {
     } else {
       imports = (res.data ?? []) as (ImportHistoryRow & { started_at: string })[];
       if (imports.length > 0) {
-        const areaRes = await client
-          .from('scrape_run_areas')
-          .select('area_key, row_count')
-          .eq('site', site)
-          .eq('run_id', imports[0].run_id);
-        if (areaRes.error) dbError = areaRes.error.message;
-        else {
-          lastImportedAreaRows = Object.fromEntries(
-            ((areaRes.data ?? []) as { area_key: string; row_count: number }[]).map((a) => [a.area_key, a.row_count])
-          );
+        try {
+          lastImportedAreaRows = await fetchLastImportedAreaRows(client, site, imports[0].run_id);
+        } catch (err) {
+          dbError = err instanceof Error ? err.message : String(err);
         }
       }
     }
@@ -73,7 +68,7 @@ export async function GET(req: NextRequest) {
       const dropped = findDroppedAreas(entry.manifest, lastImportedAreaRows);
       const warnings =
         dropped.length > 0
-          ? [...check.warnings, `前回の取り込みより件数が大きく減ったエリアがあります（${dropped.join(', ')}）。取り込む前に詳細を確認してください`]
+          ? [...check.warnings, droppedAreasWarning(dropped)]
           : check.warnings;
       return { ...entry, imported, importable: true, import_error: null, warnings };
     }

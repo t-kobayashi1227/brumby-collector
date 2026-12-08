@@ -15,9 +15,12 @@ async function main(): Promise<number> {
   const args = process.argv.slice(2);
   const siteIndex = args.indexOf('--site');
   const siteArg = siteIndex >= 0 ? args.splice(siteIndex, 2)[1] : 'suumo';
+  const forceIndex = args.indexOf('--force');
+  const force = forceIndex >= 0;
+  if (force) args.splice(forceIndex, 1);
   const runId = args[0];
   if (!runId || !RUN_ID_PATTERN.test(runId) || !isSite(siteArg)) {
-    console.log('使い方: npm run import -- <run_id> [--site suumo|athome]（例: 20261205-143012。既定は suumo）');
+    console.log('使い方: npm run import -- <run_id> [--site suumo|athome] [--force]（例: 20261205-143012。既定は suumo。--force は件数が大きく減ったエリアがあっても取り込む）');
     return 1;
   }
   const site = siteArg;
@@ -27,9 +30,12 @@ async function main(): Promise<number> {
     return 1;
   }
 
-  const result = await importRun(client, runDirOf(runId, SITE_CONFIGS[site].dataDir), site);
+  const result = await importRun(client, runDirOf(runId, SITE_CONFIGS[site].dataDir), site, { allowDrop: force });
   if (!result.ok) {
     console.log(`取り込みませんでした: ${result.error}`);
+    if (result.droppedAreas) {
+      console.log('取得の失敗や解析の不具合でないことを確認したうえで取り込む場合は、--force を付けて再実行してください。');
+    }
     return 1;
   }
   for (const w of result.result.warnings) console.log(`警告: ${w}`);
