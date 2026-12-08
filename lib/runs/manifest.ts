@@ -44,12 +44,39 @@ export interface Manifest {
   areas: AreaResult[];
 }
 
+// Windows では、置き換え先を他のプロセス（UI の読み込みやウイルス対策ソフト）が開いている間、
+// rename が EPERM / EACCES / EBUSY で一時的に失敗する。少し待ってやり直す。
+const RENAME_RETRY_CODES = new Set(['EPERM', 'EACCES', 'EBUSY']);
+const RENAME_MAX_ATTEMPTS = 10;
+const RENAME_RETRY_BASE_MS = 20;
+
+function sleepSync(ms: number): void {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+export function renameWithRetry(
+  from: string,
+  to: string,
+  rename: (from: string, to: string) => void = renameSync
+): void {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      rename(from, to);
+      return;
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (attempt >= RENAME_MAX_ATTEMPTS || !code || !RENAME_RETRY_CODES.has(code)) throw err;
+      sleepSync(RENAME_RETRY_BASE_MS * attempt);
+    }
+  }
+}
+
 // UI が取得中に読みに来るため、一時ファイルに書いてから置き換え、書きかけを読まれないようにする。
 export function writeManifest(runDir: string, manifest: Manifest): void {
   const target = join(runDir, MANIFEST_FILE);
   const tmp = `${target}.tmp`;
   writeFileSync(tmp, JSON.stringify(manifest, null, 2), 'utf8');
-  renameSync(tmp, target);
+  renameWithRetry(tmp, target);
 }
 
 export type ReadManifestResult = { ok: true; manifest: Manifest } | { ok: false; error: string };

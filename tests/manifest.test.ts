@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -6,6 +6,7 @@ import {
   decideRunStatus,
   MANIFEST_FILE,
   readManifest,
+  renameWithRetry,
   writeManifest,
   type AreaResult,
   type Manifest,
@@ -99,5 +100,41 @@ describe('decideRunStatus', () => {
     expect(decideRunStatus([makeArea({ stop_reason: 'max_pages_reached', fully_covered: false })], false)).toBe(
       'completed'
     );
+  });
+});
+
+function errnoError(code: string): NodeJS.ErrnoException {
+  return Object.assign(new Error(code), { code });
+}
+
+describe('renameWithRetry', () => {
+  it('EPERM など一時的な失敗は、やり直して成功させる', () => {
+    const rename = vi
+      .fn()
+      .mockImplementationOnce(() => {
+        throw errnoError('EPERM');
+      })
+      .mockImplementationOnce(() => {
+        throw errnoError('EBUSY');
+      })
+      .mockImplementation(() => {});
+    renameWithRetry('a', 'b', rename);
+    expect(rename).toHaveBeenCalledTimes(3);
+  });
+
+  it('一時的でない失敗は、やり直さずにそのまま投げる', () => {
+    const rename = vi.fn(() => {
+      throw errnoError('ENOENT');
+    });
+    expect(() => renameWithRetry('a', 'b', rename)).toThrow('ENOENT');
+    expect(rename).toHaveBeenCalledTimes(1);
+  });
+
+  it('やり直しても失敗し続ければ、上限で投げる', () => {
+    const rename = vi.fn(() => {
+      throw errnoError('EPERM');
+    });
+    expect(() => renameWithRetry('a', 'b', rename)).toThrow('EPERM');
+    expect(rename).toHaveBeenCalledTimes(10);
   });
 });

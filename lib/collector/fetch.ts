@@ -14,6 +14,9 @@ const CAPTCHA_MARKERS = [
   'initgeetest',
   '認証にご協力ください',
 ];
+// サイト固有の画像認証の目印。5xx の本文はこちらだけで判定する
+// （「アクセスが集中」などの一般的な文言は、一時的な過負荷の画面にも出るため）。
+const SITE_CAPTCHA_MARKERS = ['px-captcha', 'initgeetest', '認証にご協力ください'];
 
 let lastRequestAt = 0;
 
@@ -29,9 +32,9 @@ async function throttle(): Promise<void> {
   }
 }
 
-function looksLikeCaptcha(html: string): boolean {
+function looksLikeCaptcha(html: string, markers: readonly string[] = CAPTCHA_MARKERS): boolean {
   const lower = html.toLowerCase();
-  return CAPTCHA_MARKERS.some((marker) => lower.includes(marker.toLowerCase()));
+  return markers.some((marker) => lower.includes(marker.toLowerCase()));
 }
 
 interface RawFetchResult {
@@ -66,10 +69,12 @@ async function getWithRetry(url: string, userAgent: string): Promise<FetchResult
       }
       // 画像認証の画面は 200 以外（アットホームでは 405）で返ることがあるため、ステータスより先に本文で判定する。
       // ここで通信エラー扱いにすると、ブロックされたまま次のエリアの取得へ進んでしまう。
-      if (looksLikeCaptcha(body)) {
+      // ただし 5xx はサイト固有の目印だけで判定し、それ以外は一時的な障害としてリトライする。
+      const isServerError = status >= 500 && status < 600;
+      if (looksLikeCaptcha(body, isServerError ? SITE_CAPTCHA_MARKERS : CAPTCHA_MARKERS)) {
         return { status: 'blocked', httpStatus: status, reason: 'CAPTCHA/確認画面を検知' };
       }
-      if (status >= 500 && status < 600) {
+      if (isServerError) {
         lastError = `HTTP ${status}`;
         attempt += 1;
         if (attempt <= MAX_RETRIES) continue;

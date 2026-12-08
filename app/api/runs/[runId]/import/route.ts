@@ -20,7 +20,8 @@ export async function POST(req: NextRequest, ctx: RouteContext<'/api/runs/[runId
   if (!client) {
     return Response.json({ error: 'SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY が未設定です' }, { status: 500 });
   }
-  const result = await importRun(client, runDirOf(runId, SITE_CONFIGS[site].dataDir), site);
+  // 件数の大幅減は、一覧の警告として確認ダイアログに出したうえで送られてくるため、ここでは止めない。
+  const result = await importRun(client, runDirOf(runId, SITE_CONFIGS[site].dataDir), site, { allowDrop: true });
   if (!result.ok) return Response.json({ error: result.error }, { status: 409 });
   return Response.json(result.result);
 }
